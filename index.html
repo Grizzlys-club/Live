@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#161616">
+<title>Grizzlys Live</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" href="logo.png">
+<link rel="apple-touch-icon" href="logo.png">
+<style>
+/* VOICE: Club-TV der Grizzlys, gebaut wie von einer Agentur – kräftig, klar, präzise.
+   IDEA: Die Matchkarte als TV-Grafik: riesige Teamnamen, Uhr, Live-Bauchbinde im Grizzlys-Orange.
+   PICTURE: Hero-Matchkarte bzw. der Player mit Echtzeit-Overlay und dem Clublogo.
+   COLOUR and TYPE: Farben der Clubseite: Anthrazit #212121, Orange #ff6600, Dunkelorange #b84700, Hellgrau #f4f2ef; Bungee + Inter.
+   LAYOUT: Eine Spalte mit klaren Blöcken; Player + Seitenleiste ab 920px; unten Tab-Leiste auf dem Handy. */
+:root{color-scheme:dark;--bg:#161616;--s1:#212121;--s2:#2b2b2b;--hl:#3a3a3a;--ink:#f4f2ef;--mut:#a3a09b;--red:#ff6600;--red2:#b84700;--bear:#ff6600;--win:#34d27b;--draw:#f0b43c;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.w{font-family:Bungee,Impact,"Arial Black",sans-serif;font-weight:400;letter-spacing:0;text-transform:none}
+h1,h2,h3{margin:0;line-height:1.02}
+h1{font-size:clamp(34px,5.4vw,56px);text-wrap:balance}h2{font-size:clamp(22px,2.6vw,28px)}h3{font-size:18px;font-weight:700}
+a{color:inherit}
+header{position:sticky;top:0;z-index:30;background:#161616e6;backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid #ffffff10;padding:calc(10px + var(--st)) max(4vw,16px) 10px;display:flex;align-items:center;gap:16px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:auto;font-size:19px}
+.brand em{font-style:normal;color:var(--red)}
+nav.top{display:flex;gap:2px}
+nav a{text-decoration:none;padding:10px 14px;border-radius:999px;font-weight:600;color:#c7c7cc;font-size:15px}
+nav a.on{background:#fff;color:#000}
+.me{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut)}
+.ava{width:30px;height:30px;border-radius:50%;background:var(--s2);display:grid;place-items:center;font-weight:700;color:#fff;font-size:13px}
+nav.tab{display:none}
+@media(max-width:720px){nav.top,.me span{display:none}nav.tab{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:#0b0b0cf0;backdrop-filter:blur(14px);border-top:1px solid #ffffff14;padding:6px 8px calc(6px + var(--sb));justify-content:space-around}
+ nav.tab a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;padding:6px 14px;border-radius:12px;min-width:72px}nav.tab a.on{background:transparent;color:var(--red)}nav.tab svg{width:22px;height:22px}main{padding-bottom:96px!important}}
+main{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,36px) max(4vw,16px) 56px}
+button,input,select{font:inherit;color:inherit}
+.btn{min-height:46px;padding:11px 20px;border-radius:999px;border:0;background:var(--s2);color:#fff;font-weight:700;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;transition:transform .12s,background .15s}
+.btn:active{transform:scale(.97)}.btn.red{background:var(--red)}.btn.red:hover{background:var(--red2)}.btn.white{background:#fff;color:#000}
+.btn.ghost{background:transparent;box-shadow:inset 0 0 0 1.5px var(--hl)}.btn.sm{min-height:38px;padding:6px 14px;font-size:14px}
+.btn:disabled{opacity:.32;cursor:not-allowed;transform:none}
+:focus-visible{outline:2.5px solid #fff;outline-offset:2px}
+input,select{min-height:48px;padding:10px 14px;border-radius:12px;border:1.5px solid var(--hl);background:var(--s1);width:100%;font-size:16px}
+.card{background:var(--s1);border-radius:20px;padding:20px;border:1px solid #ffffff0a}
+.mut{color:var(--mut)}.small{font-size:14px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.sec{margin-top:clamp(36px,5vw,56px)}.sech{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-bottom:16px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:#ffffff12;font-size:13px;font-weight:600;white-space:nowrap}
+.pill.live{background:var(--red);color:#fff}.pill.live::before{content:"";width:7px;height:7px;border-radius:50%;background:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.crest{width:var(--s,56px);height:var(--s,56px);border-radius:50%;display:grid;place-items:center;background:#2f2f2f;font-family:Bungee,Impact,sans-serif;font-size:calc(var(--s,56px)*.27);flex:none;box-shadow:inset 0 0 0 1.5px #ffffff22}
+.crest.g{background:none;box-shadow:0 6px 20px #ff660033}
+.lg{border-radius:50%;display:block;flex:none}
+/* Hero */
+.hero{position:relative;overflow:hidden;border-radius:28px;padding:clamp(22px,4.5vw,56px);background:#1b1410;isolation:isolate;border:1px solid #ffffff0d}
+.hero::before{content:"";position:absolute;inset:-30%;z-index:-1;background:radial-gradient(40% 50% at 18% 30%,#ff660040,transparent 70%),radial-gradient(35% 45% at 85% 75%,#b8470055,transparent 70%)}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(115deg,#ffffff05 0 2px,transparent 2px 22px)}
+.mtop{display:flex;gap:10px;flex-wrap:wrap;align-items:center;color:#d8cfc6;font-size:14px;font-weight:600}
+.match{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:clamp(12px,3vw,40px);align-items:center;margin:clamp(22px,4vw,44px) 0}
+.team{display:flex;align-items:center;gap:clamp(10px,2vw,20px);font-size:clamp(20px,3.6vw,44px);line-height:1}
+.team.r{flex-direction:row-reverse;text-align:right}
+.score{font-size:clamp(44px,9vw,104px);line-height:.9;font-variant-numeric:tabular-nums;text-align:center}
+.score small{display:block;font:700 14px Inter;color:var(--red);margin-top:8px;font-variant-numeric:tabular-nums}
+.vs{font-size:clamp(18px,2.4vw,26px);color:#ffffff55}
+@media(max-width:640px){.match{grid-template-columns:minmax(0,1fr);text-align:center}.team,.team.r{flex-direction:column;text-align:center}.vs{margin:-6px 0}}
+.cd{display:flex;gap:clamp(6px,1.4vw,14px);flex-wrap:wrap}
+.cd div{min-width:clamp(62px,10vw,96px)}
+.cd b{display:block;font-size:clamp(34px,6vw,64px);line-height:1;font-variant-numeric:tabular-nums}
+.cd span{font-size:12px;color:var(--mut)}
+.hfoot{display:flex;justify-content:space-between;align-items:end;gap:18px;flex-wrap:wrap;padding-top:22px;border-top:1px solid #ffffff14}
+/* Rails & lists */
+.rail{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:none}
+.rail>*{scroll-snap-align:start;flex:0 0 min(320px,82%)}
+.scard{background:var(--s1);border-radius:20px;padding:18px;border:1px solid #ffffff0a;display:grid;gap:14px}
+.scard .t{display:flex;align-items:center;gap:10px;font-weight:700}
+.list{display:grid;gap:2px;background:var(--s1);border-radius:20px;overflow:hidden;border:1px solid #ffffff0a}
+.li{display:grid;grid-template-columns:88px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 18px;background:var(--s1)}
+.li+.li{box-shadow:0 -1px 0 #ffffff0d}
+.li .d{font-weight:700;white-space:nowrap}.li .d small{display:block;font-weight:500;color:var(--mut);font-size:13px}
+.li .m{font-weight:500}.li .m b{font-weight:700}.li .x{font-size:13px;color:var(--mut)}
+@media(max-width:600px){.li{grid-template-columns:minmax(0,1fr) auto}.li .d{grid-column:1/-1;display:flex;gap:8px;align-items:baseline}}
+.res{font-variant-numeric:tabular-nums;padding:4px 12px;border-radius:999px;font-weight:800;white-space:nowrap}
+.res.w{background:#34d27b22;color:var(--win)}.res.l{background:#ff660022;color:#ff7b84}.res.d{background:#f0b43c22;color:var(--draw)}
+.form{display:flex;gap:6px}.form i{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font:800 12px Inter;font-style:normal}
+.form .w{background:var(--win);color:#04210f}.form .l{background:var(--red)}.form .d{background:var(--draw);color:#2a1d00}
+.seg{display:inline-flex;background:var(--s1);border-radius:999px;padding:4px;gap:2px;border:1px solid #ffffff0a;flex-wrap:wrap}
+.seg button{min-height:40px;padding:6px 16px;border-radius:999px;border:0;background:transparent;font-weight:600;cursor:pointer;color:#c7c7cc}
+.seg button.on{background:#fff;color:#000}
+.cols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+/* Player */
+.wgrid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:18px;margin-top:18px}
+@media(max-width:920px){.wgrid{grid-template-columns:minmax(0,1fr)}}
+.player{position:relative;aspect-ratio:16/9;border-radius:22px;overflow:hidden;background:#0c1e27;isolation:isolate;box-shadow:0 30px 80px #0009}
+.player>svg,.player>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ov{position:absolute;inset:0;pointer-events:none}.ov button,.ov label{pointer-events:auto}
+.dot{animation:mv 6s ease-in-out infinite alternate}
+@keyframes mv{to{transform:translate(var(--dx),var(--dy))}}
+.sb{position:absolute;top:clamp(10px,2.2vw,20px);left:clamp(10px,2.2vw,20px);display:flex;align-items:stretch;border-radius:10px;overflow:hidden;box-shadow:0 8px 24px #000a;font-size:clamp(11px,1.8vw,17px);font-family:Bungee,Impact,sans-serif;font-weight:400}
+.sb>div{padding:6px clamp(7px,1.1vw,12px);display:flex;align-items:center;gap:6px;white-space:nowrap;background:#111113ee}
+.sb .s{background:#fff;color:#000;font-variant-numeric:tabular-nums}.sb .t{background:var(--red);font-variant-numeric:tabular-nums}.sb .p{color:#bbb;font-family:Inter;font-weight:700}
+.pens{position:absolute;top:calc(clamp(10px,2.2vw,20px) + clamp(30px,4.3vw,42px));left:clamp(10px,2.2vw,20px);display:flex;flex-direction:column;gap:4px}
+.pens span{background:#000c;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;font-variant-numeric:tabular-nums;white-space:nowrap;border-left:3px solid var(--draw)}
+.stat{position:absolute;top:clamp(10px,2.2vw,20px);right:clamp(10px,2.2vw,20px);display:flex;gap:6px}
+.stat span{background:#000a;backdrop-filter:blur(6px);padding:5px 10px;border-radius:8px;font-size:13px;font-weight:700;white-space:nowrap}
+.stat .lv{background:var(--red)}
+.bug{position:absolute;right:clamp(10px,2.2vw,20px);bottom:clamp(10px,2.2vw,18px);opacity:.9}
+.banner{position:absolute;left:0;right:0;bottom:14%;display:flex;justify-content:center}
+.banner div{background:linear-gradient(100deg,var(--red2),var(--red));padding:10px clamp(18px,5vw,54px);font-size:clamp(24px,5vw,54px);line-height:1;box-shadow:0 14px 40px #000b;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%)}
+.banner small{display:block;font:700 clamp(12px,1.8vw,17px) Inter;margin-top:6px;opacity:.92}
+.scr{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:18px}
+.scr.pre{background:radial-gradient(60% 70% at 50% 30%,#5a2a08,#121212 80%)}
+.scr.ad{background:#f3f1ec;color:#111}
+.scr.end{background:#0b0b0ce8;backdrop-filter:blur(6px)}
+.big{font-size:clamp(32px,6.6vw,72px);line-height:1;font-variant-numeric:tabular-nums}
+.prog{position:absolute;left:0;right:0;bottom:0;height:4px;background:#ffffff26}.prog i{display:block;height:100%;background:var(--red)}
+.floats{position:absolute;right:16px;bottom:10px;width:60px;height:70%;pointer-events:none}
+.floats b{position:absolute;bottom:0;font-size:28px;animation:up 2.2s ease-out forwards}
+@keyframes up{to{transform:translateY(-220px) scale(1.3);opacity:0}}
+@media(prefers-reduced-motion:reduce){.dot,.floats b,.pill.live::before{animation:none}}
+.react{display:flex;gap:6px;flex-wrap:wrap}
+.react button{width:46px;height:46px;border-radius:50%;border:0;background:var(--s1);font-size:21px;cursor:pointer;transition:transform .1s}.react button:active{transform:scale(.86)}
+.feed{list-style:none;margin:12px 0 0;padding:0;max-height:340px;overflow:auto}
+.feed li{padding:10px 0;display:flex;gap:12px;border-top:1px solid #ffffff0d}
+.feed .tt{font-weight:800;color:var(--red);white-space:nowrap;font-variant-numeric:tabular-nums;min-width:3.4em}
+.feed .goal{font-weight:700}
+.chat li{border:0;padding:6px 0}.chat .n{font-weight:700;white-space:nowrap}
+.conn{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}.conn i{width:8px;height:8px;border-radius:50%;background:#555}.conn.on i{background:var(--win)}
+/* Kamera-Pult */
+.cam{position:fixed;inset:0;z-index:60;background:#000;color:#fff}
+.cam[hidden]{display:none}
+.cam>svg,.cam>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.camtop{position:absolute;top:calc(12px + var(--st));right:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.camtop span{background:#000b;backdrop-filter:blur(6px);padding:7px 11px;border-radius:999px;font-size:14px;font-weight:700;white-space:nowrap}
+.camtop .lv{background:var(--red)}
+.cambar{position:absolute;left:0;right:0;bottom:0;padding:16px 12px calc(12px + var(--sb));background:linear-gradient(transparent,#000e 35%);display:grid;gap:8px}
+.cb{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}
+.cb .btn{min-height:56px;border-radius:16px;background:#ffffffeb;color:#000;font-size:15px;padding:6px 8px;text-align:center}
+.cb .btn.red{background:var(--red);color:#fff}.cb .btn.dark{background:#1c1c1fe6;color:#fff;box-shadow:inset 0 0 0 1px #ffffff26}
+.cb .btn.big2{grid-column:span 2}
+.nr{display:flex;align-items:center;gap:6px;background:#1c1c1fe6;border-radius:16px;padding:0 12px;box-shadow:inset 0 0 0 1px #ffffff26;font-weight:700}
+.nr input{border:0;background:transparent;min-height:54px;padding:0;text-align:center;font-weight:800;font-size:20px}
+.msg{position:absolute;inset:0;display:grid;place-items:center;padding:20px;pointer-events:none}
+.msg>div{pointer-events:auto;background:#000d;border:1px solid #ffffff26;border-radius:22px;padding:22px;max-width:460px;text-align:center;backdrop-filter:blur(10px)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--s1);border-radius:26px 26px 0 0;padding:20px 14px calc(18px + var(--sb));box-shadow:0 -20px 60px #000c;z-index:3;max-height:80vh;overflow:auto}
+.sheet[hidden]{display:none}
+.modal{position:fixed;inset:0;z-index:70;background:#000a;display:grid;place-items:center;padding:16px}
+.modal[hidden]{display:none}
+.modal form{width:min(460px,100%);display:grid;gap:12px}
+.login{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);border-radius:28px;overflow:hidden;max-width:1000px;margin:2vh auto;border:1px solid #ffffff0d}
+.login .l{position:relative;isolation:isolate;padding:clamp(26px,4vw,48px);display:flex;flex-direction:column;justify-content:space-between;gap:28px;min-height:420px;background:#1b1410}
+.login .l::before{content:"";position:absolute;inset:-20%;z-index:-1;background:radial-gradient(45% 50% at 20% 25%,#ff660055,transparent 70%),radial-gradient(40% 45% at 90% 85%,#b8470066,transparent 70%)}
+.login form{padding:clamp(26px,4vw,48px);display:grid;gap:14px;background:var(--s1);align-content:center}
+@media(max-width:760px){.login{grid-template-columns:minmax(0,1fr)}.login .l{min-height:0}}
+.chk{display:flex;gap:10px;align-items:center}.chk input{width:22px;min-height:22px}
+.note{font-size:13px;color:var(--mut);margin-top:28px;max-width:70ch}
+.spons{display:flex;flex-wrap:wrap;gap:10px}.spons span{padding:10px 16px;border-radius:999px;background:var(--s1);font-weight:600;color:#d8d8dc;font-size:14px}
+.tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}.tbl th{font-size:12px;color:var(--mut);font-weight:600;padding:8px 6px;text-align:right}.tbl td{padding:9px 6px;text-align:right;border-top:1px solid #ffffff0d;white-space:nowrap}.tbl tr.gr td{background:#ff66001a}.tbl tr.gr td:first-child{box-shadow:inset 3px 0 0 var(--red)}
+.gb{font-weight:700;color:#fff}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand w" href="#live" aria-label="Grizzlys Live Startseite"><span id="logo"></span><span>GRIZZLYS <em>LIVE</em></span></a>
+  <nav class="top" id="nav"></nav>
+  <div class="me" id="me"></div>
+</header>
+<main id="app"></main>
+<nav class="tab" id="tabs"></nav>
+<div id="cam" class="cam" hidden>
+  <svg id="camRink" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice"></svg>
+  <video id="cv" playsinline muted autoplay hidden></video>
+  <div id="camOv" class="ov"></div>
+  <div id="camMsg"></div>
+  <div id="camBar" class="cambar"></div>
+  <div id="sheet" class="sheet" hidden></div>
+</div>
+<div id="modal" class="modal" hidden></div>
+
+<script>
+{
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const two=n=>String(Math.floor(Math.max(0,n))).padStart(2,'0');
+const mmss=s=>two(s/60)+':'+two(s%60);
+const now=()=>Date.now();
+const BEAR=(s=36)=>`<img class="lg" src="logo.png" width="${Math.round(s)}" height="${Math.round(s)}" alt="">`;
+$('logo').innerHTML=BEAR(34);
+
+/* ---------- Echte Spiele (grizzlys.club/spielplan, Stand 30.11.2026) ---------- */
+const H4='Herren 4. Liga Gr. 5',U18='Junioren U18C Gr. 5';
+const GAMES=[
+ {id:'g1',d:'2026-12-06T09:00',h:'Zürich Oberland Pumas III',a:'Grizzlys Herren',lg:H4,v:'Tüfi, Adliswil'},
+ {id:'g2',d:'2026-12-06T09:55',h:'Grizzlys U18',a:'Red Lions Frauenfeld II',lg:U18,v:'Berufsschule Widum, Wetzikon ZH',stream:1},
+ {id:'g3',d:'2026-12-06T11:45',h:'Grizzlys Herren',a:'White Indians Inwil-Baar II',lg:H4,v:'Tüfi, Adliswil',stream:1},
+ {id:'g4',d:'2026-12-06T11:45',h:'UHC Uster II',a:'Grizzlys U18',lg:U18,v:'Berufsschule Widum, Wetzikon ZH'},
+ {id:'g5',d:'2027-01-10T09:55',h:'UHC R. Grabs-Werdenberg',a:'Grizzlys U18',lg:U18,v:'Dreifachturnhalle, Tägerwilen'},
+ {id:'g6',d:'2027-01-10T11:45',h:'UHC Herisau',a:'Grizzlys U18',lg:U18,v:'Dreifachturnhalle, Tägerwilen'},
+ {id:'g7',d:'2027-01-24T12:40',h:'Innebandy Zürich 11 II',a:'Grizzlys Herren',lg:H4,v:'MZH Schwarz, Rüti ZH'},
+ {id:'g8',d:'2027-01-24T15:25',h:'Glattal Falcons III',a:'Grizzlys Herren',lg:H4,v:'MZH Schwarz, Rüti ZH'},
+ {id:'g9',d:'2027-01-31T12:40',h:'Floorball Chur United II',a:'Grizzlys U18',lg:U18,v:'Schulanlage Unterdorf, Grabs'},
+ {id:'g10',d:'2027-02-07T09:55',h:'Grizzlys Herren',a:'Züri Süd III',lg:H4,v:'Sportzentrum Zürich, Halle 1, Wangen-Brüttisellen',stream:1}];
+const RESULTS=[
+ ['2026-11-22','UHC S-G Wetzikon','Grizzlys Herren',5,2,H4],['2026-11-22','UHC Zimmerberg Hawks','Grizzlys Herren',2,1,H4],
+ ['2026-11-15','UHC Tägerwilen','Grizzlys U18',1,2,U18],['2026-11-15','I. M. Davos-Klosters','Grizzlys U18',3,2,U18],
+ ['2026-11-01','Jona-Uznach Flames II','Grizzlys U18',1,3,U18],['2026-11-01','Grizzlys U18','Floorball Chur United II',1,4,U18],
+ ['2026-10-25','FB Riders DBR','Grizzlys Herren',2,1,H4],['2026-10-25','Grasshopper Club Zürich II','Grizzlys Herren',2,1,H4],
+ ['2026-10-18','Grizzlys U18','UHC R. Grabs-Werdenberg',4,3,U18],['2026-10-04','Grizzlys Herren','Glattal Falcons III',3,3,H4]];
+const KIDS=[['2026-12-05','Spieltag 4','Turnhalle Mettlen, Pfäffikon'],['2027-01-16','Spieltag 5','MZH Dorf, Bäretswil'],['2027-01-30','Spieltag 6','Sporthalle Hüssenbüel, Hinwil'],['2027-03-20','Spieltag 7','MZH Dorf, Bäretswil']];
+const SPONS=['GGA Maur','Fuhr Buser Partner PBK','BK Natursteine','Zürcher Kantonalbank','Mobiliar Uster','Bösch Holzbau'];
+const ABBR={'Red Lions Frauenfeld II':'RLF','White Indians Inwil-Baar II':'WII','Züri Süd III':'ZSÜ','Zürich Oberland Pumas III':'ZOP','UHC Uster II':'UST','UHC R. Grabs-Werdenberg':'GRW','UHC Herisau':'HER','Innebandy Zürich 11 II':'IBZ','Glattal Falcons III':'GLF','Floorball Chur United II':'CHU','UHC S-G Wetzikon':'WET','UHC Zimmerberg Hawks':'ZBH','UHC Tägerwilen':'TÄG','I. M. Davos-Klosters':'DAV','Jona-Uznach Flames II':'JUF','FB Riders DBR':'RID','Grasshopper Club Zürich II':'GCZ'};
+const isG=n=>/^(Grizzlys|Unihockey am Greifensee)/.test(String(n));
+const gName=n=>String(n).replace(/^Unihockey am Greifensee/,'Grizzlys');
+const ab=n=>isG(n)?'GRI':(ABBR[n]||String(n).replace(/^(UHC|FB|UH|TV)\s+/i,'').slice(0,3).toUpperCase());
+const crest=(n,s=56)=>isG(n)?`<span class="crest g" style="--s:${s}px">${BEAR(s)}</span>`:`<span class="crest" style="--s:${s}px">${esc(ab(n))}</span>`;
+const dDay=d=>new Date(d).toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'2-digit'});
+const dTime=d=>new Date(d).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'});
+const modeOf=g=>g.mode||(/Herren|U18/.test(g.h+g.a)?'halves':'free');
+const PER=['1. Drittel','2. Drittel','Verlängerung','Penaltyschiessen'],PSH=['1.','2.','OT','PEN'];
+const AD=6;
+
+/* ---------- Zustand ---------- */
+const S={name:'',admin:false,fan:false,local:true,gid:'g2',tab:'alle',wtab:'tick',replays:[],rid:null,rtab:'hl',nr:'',sim:null,fast:false};
+let ST=null,room=null,userCap=null,cam={stream:null,url:null,facing:'environment',err:''},rec=null,chunks=[],chat=[],seen=new Set(),names={},myRe=0;
+const gameOf=id=>GAMES.find(g=>g.id==id)||(ST&&ST.custom&&ST.custom.id==id?ST.custom:null);
+function fresh(g){return{gid:g.id,custom:GAMES.includes(g)?null:g,mode:modeOf(g),phase:'setup',h:0,a:0,run:false,el:0,at:now(),per:0,len:1200,ev:[],pens:[],ban:null,ss:0,ssAt:now(),ad:0,adAt:now(),saved:false,rev:0,fast:false}}
+const clock=()=>!ST?0:ST.run?ST.el+(now()-ST.at)/1000*(ST.fast?20:1):ST.el;
+const sSec=()=>!ST?0:ST.phase=='live'?ST.ss+(now()-ST.ssAt)/1000:ST.ss;
+const adLeft=()=>!ST?0:Math.max(0,ST.ad-(now()-ST.adAt)/1000);
+const isLive=g=>ST&&g&&ST.gid==g.id&&['setup','adIn','live','adOut'].includes(ST.phase);
+const ctrl=()=>S.admin&&!S.fan;
+function nextStream(){return GAMES.filter(g=>g.stream&&new Date(g.d)-now()>-3*36e5).sort((a,b)=>new Date(a.d)-new Date(b.d))[0]||GAMES[0]}
+
+/* ---------- Echtzeit (claude room) ---------- */
+function snapshot(){return{...ST,el:clock(),ss:sSec(),ad:adLeft(),ban:ST.ban?{...ST.ban,left:ST.ban.until-sSec()}:null,ev:ST.ev.slice(0,28)}}
+function broadcast(){if(room&&ctrl()&&ST)room.emit('state',snapshot()).catch(()=>{})}
+function applyState(d){
+  if(!d||typeof d!='object'||ctrl())return;
+  const t=now(),prev=ST&&ST.phase;
+  ST={...d,at:t,ssAt:t,adAt:t,ev:Array.isArray(d.ev)?d.ev:[],pens:Array.isArray(d.pens)?d.pens:[]};
+  if(d.ban)ST.ban={t:d.ban.t,s:d.ban.s,until:sSec()+(+d.ban.left||0)};
+  if(ST.phase=='ended'&&ST.saved&&!S.replays.some(r=>r.key==ST.gid+ST.ss))addReplay(null);
+  if(prev!==ST.phase)rerender();
+}
+async function initClaude(){
+  if(typeof claude=='undefined'||!claude.use)return;
+  try{userCap=await claude.use('user');room=await claude.use('room')}catch(e){}
+  if(userCap){
+    S.local=false;
+    try{S.admin=!!(await userCap.canEdit())}catch(e){}
+    try{const me=await userCap.me();S.name=(me&&me.name)||S.name||'Fan';S.myId=me&&me.id}catch(e){}
+    if(!S.name)S.name='Fan';
+    if(view()=='login')go('live');else rerender();
+  }
+  if(!room)return;
+  room.on('state',m=>{if(!m.sameTab)applyState(m.data)});
+  room.onConnection(c=>{S.conn=c;paintConn()});
+  room.onPeers(ch=>{
+    S.peers=ch.peers.length;
+    for(const p of [...ch.joined,...ch.updated]){
+      const c=p.presence&&p.presence.chat;
+      if(c&&typeof c.id=='string'&&!seen.has(c.id)){seen.add(c.id);chat.push({u:p.by,nick:String(p.presence.nick||'Fan').slice(0,30),t:String(c.t||'').slice(0,200),me:p.isMe});if(chat.length>80)chat.shift();resolveNames([p.by]);paintChat()}
+      const r=p.presence&&p.presence.re;
+      if(r&&typeof r.id=='string'&&!seen.has(r.id)){seen.add(r.id);if(!p.isMe)burst(String(r.e).slice(0,4))}
+    }
+    if(ch.joined.length&&ctrl())broadcast();
+  });
+  room.presence({nick:S.name.slice(0,30)}).catch(()=>{});
+}
+async function resolveNames(ids){
+  if(!userCap||!userCap.profiles)return;ids=ids.filter(i=>i&&!names[i]);if(!ids.length)return;
+  try{const ps=await userCap.profiles(ids);for(const i of ids)if(ps[i]&&ps[i].name)names[i]=ps[i].name;paintChat()}catch(e){}
+}
+function paintConn(){const c=$('conn');if(c){c.className='conn'+(S.conn?' on':'');c.innerHTML=`<i></i>${S.conn?'Echtzeit verbunden':room?'Verbinde …':'Nur dieses Gerät'}`}}
+
+/* ---------- Routing ---------- */
+const VIEWS=['live','watch','spielplan','replays','replay'];
+window.addEventListener('hashchange',()=>{rerender();scrollTo(0,0)});
+function view(){const h=location.hash.slice(1);return!S.name?'login':VIEWS.includes(h)?h:'live'}
+function go(h){if(location.hash=='#'+h)rerender();else location.hash=h}
+const ICONS={live:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="13" rx="3"/><path d="M10 9l5 2.5-5 2.5z" fill="currentColor"/></svg>',spielplan:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',replays:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/><path d="M11 9l4 3-4 3z" fill="currentColor"/></svg>'};
+function rerender(){
+  const v=view(),items=[['live','Live'],['spielplan','Spielplan'],['replays','Highlights']];
+  const on=k=>v==k||(k=='live'&&v=='watch')||(k=='replays'&&v=='replay');
+  $('nav').innerHTML=S.name?items.map(([k,n])=>`<a href="#${k}" class="${on(k)?'on':''}">${n}</a>`).join(''):'';
+  $('tabs').innerHTML=S.name?items.map(([k,n])=>`<a href="#${k}" class="${on(k)?'on':''}">${ICONS[k]}${n}</a>`).join(''):'';
+  $('me').innerHTML=S.name?`<span>${esc(S.name)}${S.admin?' · Admin':''}</span><span class="ava" aria-hidden="true">${esc(S.name[0]||'F').toUpperCase()}</span>${S.local?'<button class="btn ghost sm" data-a="logout">Abmelden</button>':''}`:'';
+  ({login:rLogin,live:rHome,watch:rWatch,spielplan:rPlan,replays:rReplays,replay:rReplay})[v]();
+}
+
+/* ---------- Login ---------- */
+const ADMIN_MAIL='9f1223efc867d8b8eda147cfe8a97b4c9d3b8477b970fb1f165260db0a67df42',ADMIN_KEY='a3e8caa2c7537f1e8bde073f56f05bf4193c9608f076731b953c2e4c240f342f';
+async function sha(t){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return''}}
+function rLogin(){
+  $('app').innerHTML=`<div class="login"><div class="l"><div class="row">${BEAR(64)}<span class="w" style="font-size:20px">GRIZZLYS <span style="color:var(--red)">LIVE</span></span></div>
+   <div><h1 class="w">Jedes Tor. Live.</h1><p style="color:#e9e2da;margin:14px 0 0;max-width:40ch">Ausgewählte Spiele der Grizzlys mit Live-Spielstand, Ticker, Chat und KI-Highlights direkt nach dem Abpfiff.</p></div>
+   <div class="row small"><span class="pill">Herren 4. Liga</span><span class="pill">U18C</span><span class="pill">Nachwuchs</span></div></div>
+  <form id="lf"><h2 class="w">Anmelden</h2><p class="mut" style="margin:-4px 0 6px">Livestreams gibt es nur für angemeldete Mitglieder und Fans.</p>
+   <label>Name<input id="ln" required autocomplete="name" placeholder="Vor- und Nachname"></label>
+   <label>E-Mail<input id="le" type="email" required autocomplete="email" placeholder="du@example.ch"></label>
+   <label>Passwort<input id="lp" type="password" required autocomplete="current-password" placeholder="••••••••"></label>
+   <label id="codeRow" hidden>Admin-Code<input id="lc" inputmode="numeric" autocomplete="one-time-code" placeholder="4-stelliger Code"></label>
+   <p id="lerr" class="small" style="color:#ff8a3d;margin:0" hidden></p>
+   <button class="btn red" style="margin-top:4px">Anmelden</button>
+   <p class="small mut" style="margin:0">In Claude bist du automatisch mit deinem Konto angemeldet.</p></form></div>`;
+  const mail=()=>$('le').value.trim().toLowerCase();
+  $('le').oninput=async()=>{$('codeRow').hidden=(await sha(mail()))!==ADMIN_MAIL};
+  $('lf').onsubmit=async e=>{e.preventDefault();
+    const isAdminMail=(await sha(mail()))===ADMIN_MAIL;
+    if(isAdminMail){const ok=(await sha(mail()+':'+$('lc').value.trim()))===ADMIN_KEY;if(!ok){$('lerr').hidden=false;$('lerr').textContent='Admin-Code stimmt nicht.';return}S.admin=true}else S.admin=false;
+    S.name=$('ln').value.trim()||'Fan';go('live')};
+}
+
+/* ---------- Start ---------- */
+function cdParts(g){const s=Math.max(0,(new Date(g.d)-now())/1000-120);return[Math.floor(s/86400),(s%86400)/3600,(s%3600)/60,s%60]}
+const cdHTML=g=>cdParts(g).map((v,i)=>`<div><b class="w">${two(v)}</b><span>${['Tage','Stunden','Minuten','Sekunden'][i]}</span></div>`).join('');
+function heroGame(){const lg=ST&&gameOf(ST.gid);return lg&&isLive(lg)?lg:nextStream()}
+function rHome(){
+  const g=heroGame(),live=isLive(g),streams=GAMES.filter(x=>x.stream);
+  const form=RESULTS.slice(0,6).map(r=>{const gh=isG(r[1]),a=gh?r[3]:r[4],b=gh?r[4]:r[3];return a>b?'w':a<b?'l':'d'});
+  $('app').innerHTML=`<section class="hero">
+   <div class="mtop">${live?'<span class="pill live">LIVE</span>':'<span class="pill">Nächster Livestream</span>'}<span>${esc(dDay(g.d))} · ${esc(dTime(g.d))} Uhr</span><span class="mut">·</span><span>${esc(g.lg||'')}</span></div>
+   <div class="match"><div class="team w">${crest(g.h,clampS())}<span>${esc(g.h)}</span></div>
+    ${live?`<div class="score w" id="hs">${ST.h}:${ST.a}<small id="hc">${clockLabel()}</small></div>`:'<div class="vs w">VS</div>'}
+    <div class="team r w">${crest(g.a,clampS())}<span>${esc(g.a)}</span></div></div>
+   <div class="hfoot"><div>${live?`<div class="mut small">Jetzt live – ${S.peers||1} schauen zu</div>`:`<div class="cd" data-cd="${esc(g.id)}">${cdHTML(g)}</div><div class="mut small" style="margin-top:6px">bis Streamstart · 2 Minuten vor Anpfiff · 📍 ${esc(g.v||'')}</div>`}</div>
+    <div class="row"><button class="btn ${live?'red':'white'}" data-a="watch" data-g="${esc(g.id)}">${live?'▶ Jetzt schauen':'Zur Stream-Seite'}</button>${ctrl()?`<button class="btn ghost" data-a="golive" data-g="${esc(g.id)}">📹 ${live?'Kamera-Pult':'Livestream starten'}</button>`:''}</div></div></section>
+  <section class="sec"><div class="sech"><h2 class="w">Livestreams</h2>${ctrl()?'<button class="btn ghost sm" data-a="custom">＋ Eigenes Spiel streamen</button>':''}</div>
+   <div class="rail">${streams.map(x=>`<div class="scard"><div class="row" style="justify-content:space-between"><span class="small mut">${esc(dDay(x.d))} · ${esc(dTime(x.d))}</span>${isLive(x)?'<span class="pill live">LIVE</span>':'<span class="pill">📺 HD</span>'}</div>
+    <div class="t">${crest(x.h,36)}<span>${esc(x.h)}</span></div><div class="t">${crest(x.a,36)}<span>${esc(x.a)}</span></div>
+    <div class="row" style="justify-content:space-between"><span class="small mut">${esc(x.lg)}</span><button class="btn sm ${isLive(x)?'red':''}" data-a="watch" data-g="${x.id}">${isLive(x)?'Schauen':'Öffnen'}</button></div></div>`).join('')}</div></section>
+  <section class="sec cols"><div><div class="sech"><h2 class="w">Resultate</h2><a href="#spielplan" class="btn ghost sm">Spielplan</a></div><div class="list">${RESULTS.slice(0,5).map(resRow).join('')}</div></div>
+   <div><div class="sech"><h2 class="w">Form</h2></div><div class="card"><div class="form">${form.map(k=>`<i class="${k}">${k=='w'?'S':k=='l'?'N':'U'}</i>`).join('')}</div><p class="small mut" style="margin:12px 0 0">Letzte 6 Spiele, neustes links. S Sieg, N Niederlage, U Unentschieden.</p></div>
+    <div class="sech" style="margin-top:28px"><h2 class="w" style="font-size:20px">Partner</h2></div><div class="spons">${SPONS.map(s=>`<span>${esc(s)}</span>`).join('')}</div></div></section>
+  <p class="note">Spiele, Resultate und Sponsoren: grizzlys.club, Stand 30.11.2026. Die gestreamten Spiele (Heimspiele) sind ein Vorschlag.</p>`;
+}
+function clampS(){return innerWidth<640?56:76}
+function clockLabel(){if(!ST)return'';const g=gameOf(ST.gid);if(ST.phase!='live')return{setup:'Gleich live',adIn:'Werbung',adOut:'Werbung',ended:'Final'}[ST.phase]||'';return ST.mode=='free'?mmss(clock()):ST.per==3?'Penaltys':PSH[ST.per]+' · '+mmss(clock())}
+function gameRow(g){
+  const live=isLive(g);
+  return`<div class="li"><div class="d">${esc(dDay(g.d))}<small>${esc(dTime(g.d))} Uhr</small></div>
+   <div><div class="m">${isG(g.h)?'<b>'+esc(g.h)+'</b>':esc(g.h)} – ${isG(g.a)?'<b>'+esc(g.a)+'</b>':esc(g.a)}</div><div class="x">${esc(g.lg)} · ${esc(g.v)}</div></div>
+   <div class="row">${g.stream?(live?`<button class="btn sm red" data-a="watch" data-g="${g.id}">● Live</button>`:`<button class="btn sm" data-a="watch" data-g="${g.id}">📺 Stream</button>`):''}</div></div>`;
+}
+function resRow([d,h,a,x,y,lg]){
+  const gh=isG(h),gs=gh?x:y,os=gh?y:x,k=gs>os?'w':gs<os?'l':'d';
+  return`<div class="li"><div class="d">${esc(dDay(d))}<small>${k=='w'?'Sieg':k=='l'?'Niederlage':'Unentschieden'}</small></div>
+   <div><div class="m">${gh?'<b>'+esc(h)+'</b>':esc(h)} – ${!gh?'<b>'+esc(a)+'</b>':esc(a)}</div><div class="x">${esc(lg)}</div></div><span class="res ${k}">${x}:${y}</span></div>`;
+}
+
+/* ---------- Spielplan ---------- */
+function rPlan(){
+  const t=S.tab,f=n=>t=='alle'||(t=='herren'&&n.includes('Herren'))||(t=='u18'&&n.includes('U18'));
+  $('app').innerHTML=`<h1 class="w">Spielplan</h1><p class="mut" style="margin:10px 0 20px">Saison 2026/27 · Herren 4. Liga Gruppe 5 · Junioren U18C Gruppe 5 · Nachwuchs BESJ-Liga</p>
+  <div class="seg">${[['alle','Alle'],['herren','Herren'],['u18','U18'],['kids','Nachwuchs']].map(([k,n])=>`<button data-a="tab" data-t="${k}" class="${t==k?'on':''}">${n}</button>`).join('')}</div>
+  ${t=='kids'?kidsHTML():
+  `<div class="sec" style="margin-top:22px"><h2 class="w" style="margin-bottom:14px">Kommende Spiele</h2><div class="list">${GAMES.filter(g=>f(g.h+g.a)).map(gameRow).join('')}</div></div>
+   <div class="sec"><h2 class="w" style="margin-bottom:14px">Resultate</h2><div class="list">${RESULTS.filter(r=>f(r[1]+r[2])).map(resRow).join('')}</div></div>`}
+  ${t=='kids'?'':'<p class="note">Quelle: grizzlys.club/spielplan, Stand 30.11.2026. Herren und U18 spielen mit 2 Dritteln. Ein Nachwuchs-Spiel in der BESJ-Liga dauert höchstens 20 Minuten: nur Zeit starten und stoppen, bei 20:00 stoppt die Uhr automatisch.</p>'}`;
+}
+
+
+/* ---------- Nachwuchs (BESJ-Liga Zone Zürich, data/besj.json per GitHub Action) ---------- */
+let BESJ=null,besjState='load';
+const VENUES={'2026-09-12':'Sportanlage Hüssenbüel, Hinwil','2026-10-31':'Kuspo Gries, Volketswil','2026-11-14':'Sporthalle Mettlen, Pfäffikon ZH','2026-12-05':'Sporthalle Mettlen, Pfäffikon ZH','2027-01-16':'Mehrzweckhalle Dorf, Bäretswil','2027-01-30':'Sportanlage Hüssenbüel, Hinwil','2027-03-20':'Mehrzweckhalle Dorf, Bäretswil'};
+async function loadBesj(){
+  try{const r=await fetch('data/besj.json',{cache:'no-cache'});if(!r.ok)throw 0;const j=await r.json();if(!j||!Array.isArray(j.comps))throw 0;BESJ=j;besjState='ok'}catch(e){besjState='err'}
+  if(view()=='spielplan'&&S.tab=='kids')rPlan();
+}
+const safeImg=u=>typeof u=='string'&&(/^logos\/[\w.-]+$/.test(u)||/^https:\/\/besjliga\.ch\/vereinslogos\/[\w.-]+$/.test(u))?u:null;
+function kcrest(name,logo,s=30){if(isG(name))return`<span class="crest g" style="--s:${s}px">${BEAR(s)}</span>`;const u=safeImg(logo);return u?`<img class="lg" src="${esc(u)}" width="${s}" height="${s}" alt="" style="background:#fff;object-fit:contain;padding:2px">`:`<span class="crest" style="--s:${s}px">${esc(String(name).slice(0,2).toUpperCase())}</span>`}
+function kidsHTML(){
+  if(besjState=='load'){return'<div class="card" style="margin-top:18px">Nachwuchs-Daten werden geladen …</div>'}
+  if(besjState=='err'||!BESJ)return`<div class="card" style="margin-top:18px"><h3>Nachwuchs-Daten noch nicht da</h3><p class="mut small" style="margin:8px 0 0">Die Spiele und Tabellen der BESJ-Liga werden auf GitHub automatisch geholt (alle 3 Stunden, samstags alle 10 Minuten). In der Vorschau in Claude gibt es sie nicht.</p></div>
+   <div class="list" style="margin-top:14px">${KIDS.map(([d,n,v])=>`<div class="li"><div class="d">${esc(dDay(d))}<small>Samstag</small></div><div><div class="m"><b>${esc(n)}</b> · U9 bis Open</div><div class="x">${esc(v)}</div></div>${ctrl()?`<button class="btn sm" data-a="custom" data-kid="${esc(n)}">📹 Streamen</button>`:''}</div>`).join('')}</div>`;
+  const stufen=[...new Set(BESJ.comps.map(c=>c.stufe))];
+  if(!S.stufe||!stufen.includes(S.stufe))S.stufe=stufen[0];
+  const comps=BESJ.comps.filter(c=>c.stufe==S.stufe);
+  const teams=[...new Set(comps.flatMap(c=>c.games.flatMap(g=>[g.home,g.away])).filter(n=>!/^\d\.\s/.test(n)))].sort((a,b)=>isG(b)-isG(a)||a.localeCompare(b));
+  const kt=S.kteam||'g',kv=S.kview||'spiele';
+  const pick=g=>kt=='all'||(kt=='g'?isG(g.home)||isG(g.away):g.home==kt||g.away==kt);
+  let body='';
+  if(kv=='tabelle'){
+    body=comps.filter(c=>c.table&&c.table.rows&&c.table.rows.length).map(c=>`<div class="sec" style="margin-top:22px"><h3 class="w" style="font-size:18px;margin-bottom:10px">${esc(c.name)}</h3><div class="card" style="padding:6px 8px;overflow-x:auto"><table class="tbl"><thead><tr><th>#</th><th style="text-align:left">Team</th><th>Sp</th><th>S</th><th>U</th><th>N</th><th>Tore</th><th>TD</th><th>Pt</th></tr></thead><tbody>
+      ${c.table.rows.map(r=>`<tr class="${isG(r.team)?'gr':''}"><td>${+r.platz||''}</td><td style="text-align:left"><span class="row" style="gap:8px;flex-wrap:nowrap">${kcrest(r.team,r.logo,24)}<span>${esc(gName(r.team))}</span></span></td><td>${+r.sp}</td><td>${+r.s}</td><td>${+r.u}</td><td>${+r.n}</td><td>${esc(r.tore)}</td><td>${(+r.td>0?'+':'')+(+r.td)}</td><td><b>${+r.pt}</b></td></tr>`).join('')}</tbody></table>${c.table.note?`<p class="small mut" style="margin:8px 6px">${esc(c.table.note)}</p>`:''}</div></div>`).join('')||'<p class="mut" style="margin-top:18px">Für diese Stufe gibt es noch keine Tabelle.</p>';
+  } else {
+    const games=comps.flatMap(c=>c.games.filter(pick).map(g=>({...g,comp:c.name})));
+    games.sort((a,b)=>String(a.t).localeCompare(String(b.t)));
+    const days={};for(const g of games){const d=String(g.t).slice(0,10);(days[d]=days[d]||[]).push(g)}
+    const keys=Object.keys(days);const today=new Date().toISOString().slice(0,10);
+    const order=[...keys.filter(k=>k>=today),...keys.filter(k=>k<today).reverse()];
+    body=order.length?order.map(d=>`<div class="sec" style="margin-top:22px"><div class="sech" style="margin-bottom:10px"><h3 class="w" style="font-size:18px">${esc(dDay(d))}</h3><span class="small mut">${esc(VENUES[d]||'')}${d<today?' · gespielt':''}</span></div><div class="list">
+      ${days[d].map(g=>{const done=g.th!=null&&g.tg!=null,gh=isG(g.home),ga=isG(g.away);let k='';if(done&&(gh||ga)){const a=gh?g.th:g.tg,b=gh?g.tg:g.th;k=a>b?'w':a<b?'l':'d'}
+        return`<div class="li"><div class="d">${esc(String(g.t).slice(11,16))}<small>${g.platz?'Platz '+(+g.platz):esc(g.label||'')}</small></div>
+        <div><div class="m row" style="gap:8px">${kcrest(g.home,g.hl,22)}<span class="${gh?'gb':''}">${esc(gName(g.home))}</span><span class="mut">–</span>${kcrest(g.away,g.al,22)}<span class="${ga?'gb':''}">${esc(gName(g.away))}</span></div><div class="x">${esc(g.comp)}${g.label?' · '+esc(g.label):''}</div></div>
+        ${done?`<span class="res ${k}">${+g.th}:${+g.tg}</span>`:(ctrl()&&(gh||ga)?`<button class="btn sm" data-a="custom" data-kid="${esc(g.comp)}" data-h="${esc(gName(g.home))}" data-aw="${esc(gName(g.away))}">📹 Streamen</button>`:'<span class="pill">offen</span>')}</div>`}).join('')}</div></div>`).join(''):'<p class="mut" style="margin-top:18px">Keine Spiele für diese Auswahl.</p>';
+  }
+  return`<div class="row" style="margin-top:18px;justify-content:space-between"><div class="seg">${stufen.map(x=>`<button data-a="stufe" data-t="${esc(x)}" class="${x==S.stufe?'on':''}">${esc(x)}</button>`).join('')}</div>
+   <div class="seg"><button data-a="kview" data-t="spiele" class="${kv=='spiele'?'on':''}">Spiele</button><button data-a="kview" data-t="tabelle" class="${kv=='tabelle'?'on':''}">Tabellen</button></div></div>
+   ${kv=='spiele'?`<label style="display:block;margin-top:14px;max-width:420px"><span class="small mut">Team</span><select id="kteam"><option value="g" ${kt=='g'?'selected':''}>Alle Grizzlys-Teams</option><option value="all" ${kt=='all'?'selected':''}>Alle Spiele der Stufe</option>${teams.map(n=>`<option value="${esc(n)}" ${kt==n?'selected':''}>${esc(gName(n))}</option>`).join('')}</select></label>`:''}
+   ${body}<p class="note">Quelle: besjliga.ch · Stand ${esc(new Date(BESJ.updated).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'}))}</p>`;
+}
+document.addEventListener('change',e=>{if(e.target.id=='kteam'){S.kteam=e.target.value;rPlan()}});
+
+/* ---------- Player ---------- */
+function rinkSVG(){
+  const d=[[30,40,'#a26a3e',40,10],[45,60,'#a26a3e',-30,-20],[60,35,'#a26a3e',20,25],[55,50,'#eee',-35,15],[70,62,'#eee',25,-30],[40,30,'#eee',30,30]];
+  return`<defs><linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d4dde1"/><stop offset="1" stop-color="#aebcc3"/></linearGradient></defs><rect width="160" height="90" fill="#0c1e27"/><rect x="12" y="8" width="136" height="74" rx="10" fill="url(#fl)" stroke="#fff" stroke-width="1.4"/>
+  <line x1="80" y1="8" x2="80" y2="82" stroke="#ff6600" stroke-width=".6"/><circle cx="80" cy="45" r="7" fill="none" stroke="#ff6600" stroke-width=".6"/>
+  <rect x="12" y="30" width="18" height="30" fill="none" stroke="#fff" stroke-width=".7"/><rect x="130" y="30" width="18" height="30" fill="none" stroke="#fff" stroke-width=".7"/>
+  <rect x="16" y="41" width="3" height="8" fill="#ff6600"/><rect x="141" y="41" width="3" height="8" fill="#ff6600"/>
+  ${d.map(([x,y,c,dx,dy],i)=>`<circle class="dot" cx="${x+i*8}" cy="${y}" r="2.4" fill="${c}" stroke="#0007" stroke-width=".4" style="--dx:${dx/2}px;--dy:${dy/3}px;animation-delay:-${i}s"/>`).join('')}
+  <circle class="dot" cx="80" cy="46" r="1.2" fill="#fff" stroke="#000" stroke-width=".3" style="--dx:-18px;--dy:8px;animation-duration:3s"/>`;
+}
+$('camRink').innerHTML=rinkSVG();
+function sbHTML(g){
+  const c=clock(),t=ST.mode=='free'?mmss(c):ST.per==3?'PEN':mmss(c);
+  return`<div class="sb"><div>${isG(g.h)?BEAR(20):''}${esc(ab(g.h))}</div><div class="s">${ST.h} : ${ST.a}</div><div>${isG(g.a)?BEAR(20):''}${esc(ab(g.a))}</div><div class="t">${t}</div>${ST.mode=='free'?'':`<div class="p">${PSH[ST.per]}</div>`}</div>
+  <div class="pens">${ST.pens.filter(p=>p.end-c>0).map(p=>`<span>2' ${esc(ab(p.s=='h'?g.h:g.a))} · ${mmss(p.end-c)}</span>`).join('')}</div>
+  ${ST.ban&&sSec()<ST.ban.until?`<div class="banner"><div class="w">${esc(ST.ban.t)}<small>${esc(ST.ban.s)}</small></div></div>`:''}`;
+}
+function overlay(g){
+  if(!ST||ST.gid!=g.id){const[d,h,m,s]=cdParts(g);
+    return`<div class="scr pre"><div><div class="small" style="color:#e1d6cb;font-weight:600">${esc(dDay(g.d))} · Anpfiff ${esc(dTime(g.d))}</div>
+     <div class="row w" style="justify-content:center;gap:clamp(14px,4vw,40px);margin:16px 0;font-size:clamp(16px,2.6vw,26px)">${crest(g.h,52)}<span class="mut">VS</span>${crest(g.a,52)}</div>
+     <div class="big w">${d?d+'T ':''}${two(h)}:${two(m)}:${two(s)}</div><div class="small" style="opacity:.75;margin-top:8px">bis der Stream startet</div></div></div>`}
+  const p=ST.phase;
+  if(p=='setup')return`<div class="scr pre"><div><div class="big w" style="font-size:clamp(26px,5vw,52px)">Gleich geht's los</div><p style="margin:10px 0 0;color:#e1d6cb">Die Kamera wird eingerichtet. Bleib dran.</p></div></div>`;
+  if(p=='adIn'||p=='adOut'){const l=adLeft();return`<div class="scr ad"><div><div class="small" style="font-weight:800;opacity:.55">WERBUNG · ${Math.ceil(l)}</div><div class="big w">Euer Spot hier</div><p style="margin:8px 0 0;font-weight:600">${p=='adIn'?'Intro-Clip, den wir zusammen machen':'Outro-Clip · Danke fürs Zuschauen'}</p></div><div class="prog"><i style="width:${100-l/AD*100}%"></i></div></div>`}
+  if(p=='ended')return`<div class="scr end"><div><div class="small mut">FINAL</div><div class="big w">${ST.h} : ${ST.a}</div><p style="margin:10px 0">${esc(g.h)} – ${esc(g.a)}</p><p>${ST.saved?'✅ KI-Highlights sind bereit':'🤖 KI schneidet Tore und Chancen …'}</p>${ST.saved&&S.replays[0]?`<button class="btn red" data-a="openrep" data-r="${esc(S.replays[0].id)}">Highlights ansehen</button>`:''}</div></div>`;
+  return sbHTML(g)+`<div class="stat"><span class="lv">● LIVE</span>${room?`<span>👁 ${S.peers||1}</span>`:''}</div><div class="bug">${BEAR(30)}</div>`;
+}
+
+/* ---------- Stream-Seite ---------- */
+function rWatch(){
+  const g=gameOf(S.gid)||nextStream();S.gid=g.id;
+  const live=isLive(g);
+  $('app').innerHTML=`<div class="row" style="justify-content:space-between;align-items:end"><div><div class="mtop">${live?'<span class="pill live">LIVE</span>':'<span class="pill">📺 Livestream</span>'}<span>${esc(dDay(g.d))} · ${esc(dTime(g.d))}</span><span class="mut">${esc(g.lg||'')}</span></div>
+   <h1 class="w" style="margin-top:10px;font-size:clamp(26px,4vw,44px)">${esc(g.h)} – ${esc(g.a)}</h1></div>
+   ${ctrl()?`<button class="btn red" data-a="golive" data-g="${esc(g.id)}">📹 ${live?'Kamera-Pult öffnen':'Livestream starten'}</button>`:''}</div>
+  <div class="wgrid"><div><div class="player" id="pl"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice">${rinkSVG()}</svg><video id="wv" playsinline muted autoplay hidden></video><div class="ov" id="wov"></div><div class="floats" id="fl"></div></div>
+    <div class="row" style="justify-content:space-between;margin-top:14px"><div class="react">${['🔥','👏','🐻','😱','🥅'].map(e=>`<button data-a="react" data-e="${e}" aria-label="Reaktion ${e}">${e}</button>`).join('')}</div><span id="conn" class="conn"></span></div></div>
+   <div style="display:grid;gap:14px;align-content:start">
+    <div class="card"><div class="seg" style="width:100%"><button data-a="wtab" data-t="tick" class="${S.wtab=='tick'?'on':''}" style="flex:1">Ticker</button><button data-a="wtab" data-t="chat" class="${S.wtab=='chat'?'on':''}" style="flex:1">Chat</button></div>
+     <ul class="feed" id="tick" ${S.wtab=='tick'?'':'hidden'}></ul>
+     <div ${S.wtab=='chat'?'':'hidden'}><ul class="feed chat" id="chat"></ul><form class="row" id="cf" style="margin-top:12px"><input id="ci" placeholder="Nachricht …" maxlength="200" style="flex:1" aria-label="Chat-Nachricht"><button class="btn red">Senden</button></form></div></div>
+    <div class="card small"><b>📍 ${esc(g.v||'–')}</b><div class="mut" style="margin-top:4px">${modeOf(g)=='free'?'Max. 20 Minuten, keine Drittel':'2 Drittel'}</div></div></div></div>
+  <p class="note">Spielstand, Uhr, Ticker, Torbanner, Chat und Zuschauerzahl laufen in Echtzeit auf allen Geräten, die diese Seite offen haben. Das Videobild braucht später einen Streaming-Dienst.</p>`;
+  $('cf').onsubmit=e=>{e.preventDefault();const t=$('ci').value.trim();if(!t)return;$('ci').value='';sendChat(t)};
+  attach($('wv'));lastRev=-1;paintWatch();paintChat();paintConn();
+}
+let lastRev=-1;
+function paintWatch(){
+  const g=gameOf(S.gid),o=$('wov');if(!o||!g)return;
+  o.innerHTML=overlay(g);
+  const v=$('wv');if(v)v.hidden=!(ST&&ST.gid==g.id&&ST.phase=='live'&&(cam.stream||cam.url));
+  const rev=ST&&ST.gid==g.id?ST.ev.length+'-'+(ST.rev||0):'x';
+  if(rev!==lastRev){lastRev=rev;$('tick').innerHTML=ST&&ST.gid==g.id&&ST.ev.length?ST.ev.map(e=>`<li><span class="tt">${e.k=='info'?'·':esc(e.c)}</span><span class="${e.k=='goal'?'goal':''}">${esc(e.x)}<br><span class="small mut">${ST.mode=='free'?'Spielzeit':esc(PER[e.p]||'')}</span></span></li>`).join(''):'<li class="mut">Noch keine Ereignisse. Sobald der Admin etwas drückt, erscheint es hier sofort.</li>'}
+}
+function paintChat(){
+  const c=$('chat');if(!c)return;
+  c.innerHTML=chat.length?chat.map(m=>`<li><span class="n" style="${m.me?'color:var(--red)':''}">${esc(names[m.u]||m.nick||'Fan')}${m.me?' (du)':''}</span><span>${esc(m.t)}</span></li>`).join(''):'<li class="mut">Noch keine Nachrichten. Schreib die erste!</li>';
+  c.scrollTop=c.scrollHeight;
+}
+function sendChat(t){
+  const id=Math.random().toString(36).slice(2)+now().toString(36);
+  if(room){room.presence({nick:S.name.slice(0,30),chat:{id,t:t.slice(0,200)}}).catch(()=>{})}
+  else{seen.add(id);chat.push({nick:S.name,t,me:true});paintChat()}
+}
+function burst(e){const f=$('fl');if(!f)return;const b=document.createElement('b');b.textContent=e;b.style.left=Math.random()*30+'px';f.appendChild(b);setTimeout(()=>b.remove(),2200)}
+function attach(v){if(!v)return;if(cam.stream){v.srcObject=cam.stream}else if(cam.url){v.srcObject=null;v.src=cam.url;v.loop=true}else return;v.muted=true;v.play().catch(()=>{})}
+
+/* ---------- Kamera ---------- */
+async function startCam(){
+  cam.err='';
+  if(cam.stream){cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null}
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw 0;
+    cam.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:cam.facing},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:true}).catch(()=>navigator.mediaDevices.getUserMedia({video:true}));
+  }catch(e){cam.err='blocked'}
+  attach($('cv'));attach($('wv'));$('cv').hidden=!(cam.stream||cam.url);renderCamMsg();
+}
+function openCam(gid,obj){
+  const g=obj||gameOf(gid)||nextStream();
+  if(!ST||ST.phase=='ended'||(ST.gid!=g.id&&!isLive(gameOf(ST.gid)))){ST=fresh(g);S.gid=g.id;broadcast()}else S.gid=ST.gid;
+  $('cam').hidden=false;document.body.style.overflow='hidden';
+  if(!cam.stream&&!cam.url)startCam();else{attach($('cv'));$('cv').hidden=false;renderCamMsg()}
+  renderCamBar();paintCam();
+}
+function closeCam(){$('cam').hidden=true;$('sheet').hidden=true;document.body.style.overflow='';rerender()}
+function renderCamMsg(){
+  $('camMsg').innerHTML=cam.err&&!cam.url?`<div class="msg"><div><h3 class="w" style="font-size:22px">Kamera blockiert</h3><p class="small" style="color:#ddd">Innerhalb der Claude-App lässt der Browser keine Kamera zu. Öffne die Datei grizzlys-live.html auf deiner eigenen Webseite (https) – dort startet hier sofort die Handykamera.</p>
+   <label class="btn red" style="margin-top:4px">🎞 Video vom Handy wählen<input type="file" accept="video/*" id="vf" hidden></label>
+   <p class="small" style="color:#aaa;margin:12px 0 0">Oder einfach weitermachen – Spielstand, Uhr und Ticker gehen trotzdem live an alle.</p></div></div>`:'';
+  const f=$('vf');if(f)f.onchange=()=>{const file=f.files[0];if(!file)return;cam.url=URL.createObjectURL(file);attach($('cv'));attach($('wv'));$('cv').hidden=false;renderCamMsg()};
+}
+function paintCam(){
+  if($('cam').hidden||!ST)return;
+  const g=gameOf(ST.gid),p=ST.phase;
+  const st=p=='setup'?'<span>Vorschau · noch nicht live</span>':p=='adIn'||p=='adOut'?`<span class="lv">Zuschauer sehen Werbung · ${Math.ceil(adLeft())}</span>`:p=='live'?`<span class="lv">● LIVE ${mmss(sSec())}</span>${room?`<span>👁 ${S.peers||1}</span>`:''}`:'<span>Beendet</span>';
+  $('camOv').innerHTML=(p=='live'?sbHTML(g):`<div class="sb"><div>${esc(ab(g.h))}</div><div class="s">${ST.h} : ${ST.a}</div><div>${esc(ab(g.a))}</div></div>`)+`<div class="camtop">${st}${p!='ended'?'<button class="btn sm" style="background:#000b" data-a="sheet" aria-label="Mehr">⋯</button>':''}</div>`;
+}
+function renderCamBar(){
+  if(!ST)return;const g=gameOf(ST.gid),p=ST.phase,H=esc(ab(g.h)),A=esc(ab(g.a)),free=ST.mode=='free';
+  let h='';
+  if(p=='setup')h=`<div class="cb"><button class="btn dark" data-a="flip">🔄 Kamera</button><button class="btn dark" data-a="close">Schliessen</button><button class="btn red big2" data-a="start">● Jetzt live gehen</button></div>`;
+  else if(p=='adIn'||p=='adOut')h=`<div class="cb"><button class="btn dark" disabled>${p=='adIn'?'Intro-Werbung läuft – gleich bist du live':'Outro-Werbung läuft'}</button></div>`;
+  else if(p=='live'){
+    const fresh0=ST.el==0&&ST.per==0&&!ST.run;
+    h=`<div class="cb">${ST.run?'<button class="btn white big2" data-a="pause">⏸ Zeit stopp</button>':`<button class="btn red big2" data-a="go">▶ ${fresh0?'Spiel gestartet':'Zeit weiter'}</button>`}
+      ${free?'':`<button class="btn dark" data-a="next" ${ST.per!=0?'disabled':''}>2. Drittel ▸</button>`}
+      <label class="nr">Nr.<input id="nr" inputmode="numeric" maxlength="2" value="${esc(S.nr)}" placeholder="–" aria-label="Rückennummer Torschütze"></label></div>
+     <div class="cb"><button class="btn red" data-a="goal" data-s="h">⚽ TOR ${H}</button><button class="btn red" data-a="goal" data-s="a">⚽ TOR ${A}</button>
+      <button class="btn" data-a="pen" data-s="h">2' ${H}</button><button class="btn" data-a="pen" data-s="a">2' ${A}</button><button class="btn" data-a="chance">⭐ Chance</button></div>`;
+  } else h=`<div class="cb"><button class="btn red" data-a="close">Schliessen</button></div>`;
+  $('camBar').innerHTML=h;
+  const nr=$('nr');if(nr)nr.oninput=()=>S.nr=nr.value.replace(/\D/g,'');
+}
+function renderSheet(){
+  const g=gameOf(ST.gid),H=esc(ab(g.h)),A=esc(ab(g.a)),live=ST.phase=='live',free=ST.mode=='free';
+  $('sheet').innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:14px"><h3 class="w" style="font-size:20px">Spielsteuerung</h3><button class="btn white sm" data-a="sheetx">Fertig</button></div>
+  <div class="cb">
+   ${free?'':`<button class="btn dark" data-a="ot" ${!live?'disabled':''}>Verlängerung</button><button class="btn dark" data-a="ps" ${!live?'disabled':''}>Penaltyschiessen</button>
+   <button class="btn dark" data-a="psg" data-s="h" ${ST.per!=3?'disabled':''}>Penalty ✓ ${H}</button><button class="btn dark" data-a="psg" data-s="a" ${ST.per!=3?'disabled':''}>Penalty ✓ ${A}</button>
+   <button class="btn dark" data-a="len">Drittel: ${ST.len/60} Min.</button>`}
+   <button class="btn dark" data-a="undo" ${!live?'disabled':''}>Letztes Tor zurück</button><button class="btn dark" data-a="fin" ${!live?'disabled':''}>Abpfiff (Interviews)</button>
+   <button class="btn dark" data-a="mode">Modus: ${free?'nur Zeit':'2 Drittel'}</button><button class="btn dark" data-a="fast">Test-Tempo: ${ST.fast?'an':'aus'}</button>
+   <button class="btn dark" data-a="flip" ${rec?'disabled':''}>🔄 Kamera wechseln</button><button class="btn dark" data-a="close">Pult minimieren</button>
+   <button class="btn red" data-a="stop" ${!live?'disabled':''} style="grid-column:1/-1">■ Livestream beenden</button></div>`;
+}
+function customForm(kid,ph,pa){
+  $('modal').hidden=false;
+  $('modal').innerHTML=`<form class="card" id="cfm"><h2 class="w">Eigenes Spiel streamen</h2>
+   <label>Heimteam<input id="ch" required value="${esc(ph||(kid?'Grizzlys Nachwuchs':'Grizzlys'))}"></label>
+   <label>Gegner<input id="ca" required placeholder="z. B. UHC Uster" value="${esc(pa||'')}"></label>
+   <label>Zeitmodus<select id="cm"><option value="free" ${kid?'selected':''}>Nur Zeit (max. 20 Min.)</option><option value="halves" ${kid?'':'selected'}>2 Drittel</option></select></label>
+   <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-a="modalx">Abbrechen</button><button class="btn red">📹 Kamera öffnen</button></div></form>`;
+  $('cfm').onsubmit=e=>{e.preventDefault();const g={id:'c'+now().toString(36),d:new Date().toISOString(),h:$('ch').value.trim().slice(0,40),a:$('ca').value.trim().slice(0,40),lg:kid?'Nachwuchs · '+kid:'Freundschaftsspiel',v:'',stream:1,mode:$('cm').value};$('modal').hidden=true;ST=null;openCam(g.id,g)};
+}
+
+/* ---------- Aufnahme & Highlights ---------- */
+function startRec(){chunks=[];rec=null;if(!cam.stream||!window.MediaRecorder)return;
+  try{rec=new MediaRecorder(cam.stream);rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);rec.onstop=()=>{S.recUrl=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType||'video/webm'}));rec=null;finishCut()};rec.start(1000)}catch(e){rec=null}}
+function stopRec(){S.recUrl=null;if(rec&&rec.state!='inactive')rec.stop();else setTimeout(finishCut,0)}
+function finishCut(){setTimeout(()=>{if(!ST)return;addReplay(S.recUrl||cam.url||null);ST.saved=true;broadcast();if(cam.stream){cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null}rerender();renderCamBar();paintCam()},3500)}
+function addReplay(src){const g=gameOf(ST.gid);S.replays.unshift({id:'r'+now(),key:ST.gid+ST.ss,g:{h:g.h,a:g.a,lg:g.lg},mode:ST.mode,h:ST.h,a:ST.a,date:new Date().toLocaleDateString('de-CH'),dur:Math.max(30,Math.floor(sSec())),ev:[...ST.ev].reverse().filter(e=>e.k!='info'),src})}
+
+/* ---------- Aktionen ---------- */
+function addEv(k,x,s){ST.ev.unshift({t:Math.floor(sSec()),c:mmss(clock()),p:ST.per,k,x:String(x).slice(0,80),s});ST.rev=(ST.rev||0)+1}
+function setRun(b){ST.el=clock();ST.at=now();ST.run=b}
+function setPhase(p){ST.phase=p;broadcast();renderCamBar();paintCam();rerender()}
+function act(a,el){
+  const d=el.dataset,g=ST&&gameOf(ST.gid),nm=s=>s=='h'?g.h:g.a;
+  switch(a){
+   case'logout':S.name='';S.admin=false;go('login');return;
+   case'watch':S.gid=d.g;go('watch');return;
+   case'golive':openCam(d.g);return;
+   case'custom':customForm(d.kid,d.h,d.aw);return;
+   case'stufe':S.stufe=d.t;S.kteam='g';rPlan();return;
+   case'kview':S.kview=d.t;rPlan();return;
+   case'modalx':$('modal').hidden=true;return;
+   case'close':closeCam();return;
+   case'sheet':renderSheet();$('sheet').hidden=false;return;
+   case'sheetx':$('sheet').hidden=true;return;
+   case'flip':cam.facing=cam.facing=='environment'?'user':'environment';startCam();return;
+   case'react':burst(d.e);if(room)room.presence({re:{id:Math.random().toString(36).slice(2),e:d.e}}).catch(()=>{});return;
+   case'wtab':S.wtab=d.t;rWatch();return;
+   case'tab':S.tab=d.t;rPlan();return;
+   case'openrep':S.rid=d.r;S.rtab=d.t||'hl';S.sim=null;go('replay');return;
+   case'rtab':S.rtab=d.t;S.sim=null;rReplay();return;
+   case'play':playList();return;
+   case'stopplay':{S.sim=null;const v=$('rv');if(v)v.pause();rReplay();return}
+   case'seek':{const v=$('rv');if(v){v.hidden=false;v.currentTime=+d.t;v.play().catch(()=>{})}return}
+  }
+  if(!ST||!ctrl())return;
+  switch(a){
+   case'start':ST.ad=AD;ST.adAt=now();setPhase('adIn');return;
+   case'stop':setRun(false);$('sheet').hidden=true;ST.ss=sSec();ST.ad=AD;ST.adAt=now();setPhase('adOut');return;
+   case'go':setRun(true);addEv('info',ST.el?'Zeit läuft wieder':'Anpfiff'+(ST.mode=='free'?'':' – '+PER[ST.per]));break;
+   case'pause':setRun(false);addEv('info','Zeit gestoppt bei '+mmss(clock()));break;
+   case'next':setRun(false);addEv('info','1. Drittel beendet');ST.per=1;ST.el=0;break;
+   case'ot':setRun(false);ST.per=2;ST.el=0;addEv('info','Verlängerung');break;
+   case'ps':setRun(false);ST.per=3;addEv('info','Penaltyschiessen');break;
+   case'psg':addEv('chance','Penalty verwandelt – '+nm(d.s),d.s);break;
+   case'fin':setRun(false);addEv('info','Abpfiff '+ST.h+':'+ST.a+' · Interviews folgen');break;
+   case'goal':{d.s=='h'?ST.h++:ST.a++;const n=isG(nm(d.s))&&S.nr?' – Nr. '+S.nr:'';addEv('goal','Tor '+nm(d.s)+n,d.s);ST.ban={t:'TOR '+ab(nm(d.s))+'!',s:(n?n.slice(3)+' · ':'')+ST.h+':'+ST.a,until:sSec()+5};S.nr='';break}
+   case'undo':{const i=ST.ev.findIndex(e=>e.k=='goal');if(i>=0){const x=ST.ev.splice(i,1)[0];x.s=='h'?ST.h--:ST.a--;ST.ban=null;ST.rev++}break}
+   case'pen':ST.pens.push({s:d.s,end:clock()+120});addEv('pen','2 Min. '+nm(d.s),d.s);break;
+   case'chance':addEv('chance','Gute Chance ⭐');break;
+   case'len':ST.len=ST.len==1200?900:1200;break;
+   case'mode':ST.mode=ST.mode=='free'?'halves':'free';break;
+   case'fast':ST.el=clock();ST.at=now();ST.fast=!ST.fast;break;
+  }
+  broadcast();renderCamBar();paintCam();if(!$('sheet').hidden)renderSheet();
+}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el||el.disabled)return;if(el.tagName=='A')e.preventDefault();act(el.dataset.a,el)});
+
+/* ---------- Takt ---------- */
+let lastB=0;
+setInterval(()=>{
+  if(ST&&ctrl()){
+    if((ST.phase=='adIn'||ST.phase=='adOut')&&adLeft()<=0){if(ST.phase=='adIn'){ST.ss=0;ST.ssAt=now();setPhase('live');startRec()}else{setPhase('ended');stopRec()}}
+    if(ST.phase=='live'&&ST.run&&ST.per<3){const free=ST.mode=='free',max=free?1200:ST.per==2?ST.len/4:ST.len;if(clock()>=max){setRun(false);ST.el=max;addEv('info',free?'Spielzeit abgelaufen (20 Min.) – Schlusspfiff':PER[ST.per]+' – Zeit abgelaufen');broadcast();renderCamBar()}}
+    ST.pens=ST.pens.filter(p=>p.end>clock());
+    if(now()-lastB>2000){lastB=now();broadcast()}
+  }
+  paintCam();
+  const v=view();
+  if(v=='watch')paintWatch();
+  if(v=='live'){document.querySelectorAll('[data-cd]').forEach(el=>{const g=gameOf(el.dataset.cd);if(g)el.innerHTML=cdHTML(g)});const hs=$('hs');if(hs&&ST){hs.firstChild.nodeValue=ST.h+':'+ST.a;$('hc').textContent=clockLabel()}}
+  if(v=='replay'&&S.sim)tickSim(.25);
+},250);
+
+/* ---------- Highlights ---------- */
+function clips(r,k){
+  const cl=(f,l)=>({from:Math.max(0,Math.min(f,r.dur-1)),len:l});
+  if(k=='hl')return r.ev.filter(e=>e.k=='goal'||e.k=='chance').map(e=>({...e,...cl(e.t-12,e.k=='goal'?20:15)}));
+  if(k=='sum')return[{x:'Einlaufen und Anpfiff',c:'00:00',p:0,...cl(0,15)},...r.ev.map(e=>({...e,...cl(e.t-10,e.k=='goal'?22:12)})),{x:'Abpfiff und Stimmen',c:'Ende',p:1,...cl(r.dur-20,20)}];
+  return[];
+}
+const tot=l=>l.reduce((a,c)=>a+c.len,0);
+function rReplays(){
+  $('app').innerHTML=`<h1 class="w">Highlights</h1><p class="mut" style="margin:10px 0 22px;max-width:60ch">Nach jedem Livestream schneidet die KI automatisch alle Tore und guten Chancen zusammen, dazu eine kurze Zusammenfassung und das ganze Spiel.</p>
+  ${S.replays.length?`<div class="games">${S.replays.map(r=>`<div class="scard"><div class="player" style="border-radius:14px;box-shadow:none"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice">${rinkSVG()}</svg><div class="ov"><div class="sb"><div>${esc(ab(r.g.h))}</div><div class="s">${r.h} : ${r.a}</div><div>${esc(ab(r.g.a))}</div></div></div></div>
+   <div><h3>${esc(r.g.h)} – ${esc(r.g.a)}</h3><p class="small mut" style="margin:4px 0 0">${esc(r.date)} · Highlights ${mmss(tot(clips(r,'hl')))} · Kurzfassung ${mmss(tot(clips(r,'sum')))}</p></div>
+   <div class="row"><button class="btn red sm" data-a="openrep" data-r="${esc(r.id)}" data-t="hl">Highlights</button><button class="btn sm" data-a="openrep" data-r="${esc(r.id)}" data-t="sum">Zusammenfassung</button><button class="btn ghost sm" data-a="openrep" data-r="${esc(r.id)}" data-t="full">Ganzes Spiel</button></div></div>`).join('')}</div>`
+  :`<div class="hero" style="text-align:center"><div style="font-size:44px">🎬</div><h2 class="w" style="margin-top:8px">Noch keine Highlights</h2><p class="mut" style="max-width:46ch;margin:10px auto 20px">Sobald ein Livestream beendet ist, erscheint das Spiel hier – fertig geschnitten.</p><button class="btn white" data-a="watch" data-g="${nextStream().id}">Zum nächsten Stream</button></div>`}`;
+}
+function rReplay(){
+  const r=S.replays.find(x=>x.id==S.rid);if(!r){go('replays');return}
+  const list=clips(r,S.rtab),full=S.rtab=='full',cur=S.sim?S.sim.i:-1,chap=full?r.ev:list,PL=r.mode=='free'?['Spielzeit']:PER;
+  $('app').innerHTML=`<a href="#replays" class="btn ghost sm">← Alle Highlights</a><h1 class="w" style="margin-top:16px;font-size:clamp(26px,4vw,44px)">${esc(r.g.h)} – ${esc(r.g.a)}</h1><p class="mut" style="margin:8px 0 16px">${esc(r.date)} · Final ${r.h}:${r.a}</p>
+  <div class="seg">${[['hl','🤖 KI-Highlights'],['sum','Zusammenfassung'],['full','Ganzes Spiel']].map(([k,n])=>`<button data-a="rtab" data-t="${k}" class="${S.rtab==k?'on':''}">${n}</button>`).join('')}</div>
+  <div class="wgrid"><div><div class="player"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice">${rinkSVG()}</svg>
+    ${r.src?`<video id="rv" playsinline ${full?'controls':''} ${S.sim?'':'hidden'}></video>`:''}
+    <div class="ov"><div class="sb"><div>${esc(ab(r.g.h))}</div><div class="s">${r.h} : ${r.a}</div><div>${esc(ab(r.g.a))}</div>${S.sim&&list[cur]?`<div class="t">${esc(list[cur].c)}</div>`:''}</div>
+     ${S.sim?'':`<div class="scr" style="background:#0009"><button class="btn red" data-a="play" style="font-size:18px;padding:16px 28px">▶ ${full?'Abspielen':'Abspielen · '+mmss(tot(list))}</button></div>`}
+     ${S.sim&&!full?'<div class="prog"><i id="pg" style="width:0%"></i></div>':''}</div></div>
+    ${S.sim&&list[cur]?`<div class="row" style="justify-content:space-between;margin-top:14px"><b class="w" style="font-size:20px">${esc(list[cur].x)}</b><button class="btn ghost sm" data-a="stopplay">Stopp</button></div>`:''}</div>
+   <div class="card"><h3>${full?'Sprungmarken':'Clips'} · ${chap.length}</h3><p class="small mut" style="margin:6px 0 0">${S.rtab=='hl'?'Je 15 bis 20 Sekunden um jeden Tor- und Chancen-Knopf.':S.rtab=='sum'?'Anpfiff, alle Tore, Strafen und Chancen, dann Abpfiff.':'Tippe auf eine Zeit, um dorthin zu springen.'}</p>
+    <ul class="feed">${chap.map((c,i)=>`<li style="${i==cur?'background:#ff66001c;border-radius:10px':''}">${full&&r.src?`<button class="btn ghost sm" data-a="seek" data-t="${+c.t||0}">${esc(mmss(c.t))}</button>`:`<span class="tt">${esc(c.c)}</span>`}<span>${esc(c.x)}<br><span class="small mut">${esc(PL[c.p]||PL[0])}${c.len&&!full?' · '+c.len+' s':''}</span></span></li>`).join('')||'<li class="mut">Keine Tore oder Chancen markiert.</li>'}</ul></div></div>
+  ${r.src?'':'<p class="note">Ohne Kameraaufnahme werden die Clips hier simuliert. Mit Kamera schneidet die Seite das echte Video.</p>'}`;
+  const v=$('rv');if(v&&r.src){v.src=r.src;if(S.sim&&!full)v.addEventListener('loadedmetadata',seekClip,{once:true})}
+}
+function playList(){
+  const r=S.replays.find(x=>x.id==S.rid),list=clips(r,S.rtab);
+  if(S.rtab=='full'){if(r.src){S.sim={i:-1,full:1};rReplay();const v=$('rv');v.hidden=false;v.play().catch(()=>{})}else{S.sim={i:0,in:0,done:0};rReplay()}return}
+  if(!list.length)return;S.sim={i:0,in:0,done:0};rReplay();
+}
+function seekClip(){
+  const r=S.replays.find(x=>x.id==S.rid),list=clips(r,S.rtab),v=$('rv'),c=list[S.sim.i];
+  v.hidden=false;v.currentTime=c.from;v.play().catch(()=>{});
+  v.ontimeupdate=()=>{if(!S.sim)return;const pg=$('pg');if(pg)pg.style.width=Math.min(100,(tot(list.slice(0,S.sim.i))+v.currentTime-c.from)/tot(list)*100)+'%';
+    if(v.currentTime>=c.from+c.len||v.ended){S.sim.i++;if(S.sim.i>=list.length){S.sim=null;v.pause()}rReplay()}};
+}
+function tickSim(dt){
+  const r=S.replays.find(x=>x.id==S.rid);if(!r||r.src||S.sim.full)return;
+  const list=S.rtab=='full'?[{len:r.dur}]:clips(r,S.rtab),sp=S.rtab=='full'?60:3,p=S.sim;
+  p.in+=dt*sp;p.done+=dt*sp;
+  if(p.in>=list[p.i].len){p.i++;p.in=0;if(p.i>=list.length)S.sim=null;rReplay();return}
+  const pg=$('pg');if(pg)pg.style.width=p.done/tot(list)*100+'%';
+}
+
+rerender();
+initClaude();
+loadBesj();
+}
+</script>
+</body>
+</html>
