@@ -226,7 +226,8 @@ const AD=6;
 /* ---------- Zustand ---------- */
 const S={name:'',admin:false,fan:false,local:true,gid:'g2',tab:'alle',wtab:'tick',replays:[],rid:null,rtab:'hl',nr:'',sim:null,fast:false};
 let ST=null,room=null,userCap=null,cam={stream:null,url:null,facing:'environment',err:''},rec=null,chunks=[],chat=[],seen=new Set(),names={},myRe=0;
-const gameOf=id=>GAMES.find(g=>g.id==id)||(ST&&ST.custom&&ST.custom.id==id?ST.custom:null);
+const TESTG={id:'test',get d(){return new Date(now()+60e3).toISOString()},h:'Grizzlys',a:'Testgegner',lg:'Teststream',v:'Immer verfügbar',stream:1,mode:'halves',test:true};
+const gameOf=id=>GAMES.find(g=>g.id==id)||(id=='test'?TESTG:null)||(ST&&ST.custom&&ST.custom.id==id?ST.custom:null);
 function fresh(g){return{gid:g.id,custom:GAMES.includes(g)?null:g,mode:modeOf(g),phase:'setup',h:0,a:0,run:false,el:0,at:now(),per:0,len:1200,ev:[],pens:[],ban:null,ss:0,ssAt:now(),ad:0,adAt:now(),saved:false,rev:0,fast:false}}
 const clock=()=>!ST?0:ST.run?ST.el+(now()-ST.at)/1000*(ST.fast?20:1):ST.el;
 const sSec=()=>!ST?0:ST.phase=='live'?ST.ss+(now()-ST.ssAt)/1000:ST.ss;
@@ -430,7 +431,7 @@ function cdParts(g){const s=Math.max(0,(new Date(g.d)-now())/1000);return[Math.f
 const cdHTML=g=>cdParts(g).map((v,i)=>`<div><b class="w">${two(v)}</b><span>${['Tage','Stunden','Minuten','Sekunden'][i]}</span></div>`).join('');
 function heroGame(){const lg=ST&&gameOf(ST.gid);return lg&&isLive(lg)?lg:nextStream()}
 function rHome(){
-  const g=heroGame(),live=isLive(g),streams=GAMES.filter(x=>x.stream);
+  const g=heroGame(),live=isLive(g),streams=[TESTG,...GAMES.filter(x=>x.stream)];
   const form=RESULTS.slice(0,6).map(r=>{const gh=isG(r[1]),a=gh?r[3]:r[4],b=gh?r[4]:r[3];return a>b?'w':a<b?'l':'d'});
   $('app').innerHTML=`<section class="hero">
    <div class="mtop">${live?'<span class="pill live">LIVE</span>':'<span class="pill">Nächster Livestream</span>'}${g.test?'<span class="pill" style="background:#f0b43c;color:#111">TEST</span>':''}<span>${esc(dDay(g.d))} · ${esc(dTime(g.d))} Uhr</span><span class="mut">·</span><span>${esc(g.lg||'')}</span></div>
@@ -440,7 +441,7 @@ function rHome(){
    <div class="hfoot"><div>${live?`<div class="mut small">Jetzt live – ${S.peers||1} schauen zu</div>`:`<div class="cd" data-cd="${esc(g.id)}">${cdHTML(g)}</div><div class="mut small" style="margin-top:6px">bis Anpfiff · Stream ab 5 Minuten vorher · 📍 ${esc(g.v||'')}</div>`}</div>
     <div class="row"><button class="btn ${live?'red':'white'}" data-a="watch" data-g="${esc(g.id)}">${live?'▶ Jetzt schauen':'Zur Stream-Seite'}</button>${ctrl()?liveBtn(g,'ghost'):''}</div></div></section>
   <section class="sec"><div class="sech"><h2 class="w">Livestreams</h2>${ctrl()?'<div class="row"><button class="btn ghost sm" data-a="teststream">🧪 Teststream</button><button class="btn ghost sm" data-a="custom">＋ Eigenes Spiel streamen</button></div>':''}</div>
-   <div class="rail">${streams.map(x=>`<div class="scard"><div class="row" style="justify-content:space-between"><span class="small mut">${esc(dDay(x.d))} · ${esc(dTime(x.d))}</span>${isLive(x)?'<span class="pill live">LIVE</span>':'<span class="pill">📺 HD</span>'}</div>
+   <div class="rail">${streams.map(x=>`<div class="scard"><div class="row" style="justify-content:space-between"><span class="small mut">${x.test?'Immer verfügbar':esc(dDay(x.d))+' · '+esc(dTime(x.d))}</span>${isLive(x)?'<span class="pill live">LIVE</span>':x.test?'<span class="pill" style="background:#f0b43c;color:#111">TEST</span>':'<span class="pill">📺 HD</span>'}</div>
     <div class="t">${crest(x.h,36)}<span>${esc(x.h)}</span></div><div class="t">${crest(x.a,36)}<span>${esc(x.a)}</span></div>
     <div class="row" style="justify-content:space-between"><span class="small mut">${esc(x.lg)}</span><button class="btn sm ${isLive(x)?'red':''}" data-a="watch" data-g="${x.id}">${isLive(x)?'Schauen':'Öffnen'}</button></div></div>`).join('')}</div></section>
   <section class="sec cols"><div><div class="sech"><h2 class="w">Resultate</h2><a href="#spielplan" class="btn ghost sm">Spielplan</a></div><div class="list">${RESULTS.slice(0,5).map(resRow).join('')}</div></div>
@@ -554,6 +555,7 @@ function sbHTML(g){
   ${ST.ban&&sSec()<ST.ban.until?`<div class="banner"><div class="w">${esc(ST.ban.t)}<small>${esc(ST.ban.s)}</small></div></div>`:''}`;
 }
 function overlay(g){
+  if(g.test&&(!ST||ST.gid!=g.id))return`<div class="scr pre"><div><span class="pill" style="background:#f0b43c;color:#111">TEST</span><div class="big w" style="font-size:clamp(26px,5vw,52px);margin-top:12px">Teststream</div><p style="margin:10px 0 0;color:#e9e2da">Immer verfügbar. Startet, sobald ein Admin auf Start drückt.</p></div></div>`;
   if(!ST||ST.gid!=g.id){const[d,h,m,s]=cdParts(g);
     return`<div class="scr pre"><div><div class="small" style="color:#e1d6cb;font-weight:600">${esc(dDay(g.d))} · Anpfiff ${esc(dTime(g.d))}</div>
      <div class="row w" style="justify-content:center;gap:clamp(14px,4vw,40px);margin:16px 0;font-size:clamp(16px,2.6vw,26px)">${crest(g.h,52)}<span class="mut">VS</span>${crest(g.a,52)}</div>
@@ -569,7 +571,7 @@ function overlay(g){
 function rWatch(){
   const g=gameOf(S.gid)||nextStream();S.gid=g.id;
   const live=isLive(g);
-  $('app').innerHTML=`<div class="row" style="justify-content:space-between;align-items:end"><div><div class="mtop">${live?'<span class="pill live">LIVE</span>':'<span class="pill">📺 Livestream</span>'}<span>${esc(dDay(g.d))} · ${esc(dTime(g.d))}</span><span class="mut">${esc(g.lg||'')}</span></div>
+  $('app').innerHTML=`<div class="row" style="justify-content:space-between;align-items:end"><div><div class="mtop">${live?'<span class="pill live">LIVE</span>':'<span class="pill">📺 Livestream</span>'}<span>${g.test?'Immer verfügbar':esc(dDay(g.d))+' · '+esc(dTime(g.d))}</span><span class="mut">${esc(g.lg||'')}</span></div>
    <h1 class="w" style="margin-top:10px;font-size:clamp(26px,4vw,44px)">${esc(g.h)} – ${esc(g.a)}</h1></div>
    ${ctrl()?liveBtn(g,'red'):''}</div>
   <div class="wgrid"><div><div class="player" id="pl"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice">${rinkSVG()}</svg><video id="wv" playsinline muted autoplay hidden></video><div class="ov" id="wov"></div><div class="floats" id="fl"></div></div>
@@ -695,7 +697,7 @@ function act(a,el){
    case'reset':{const T={stream:['Stream zurücksetzen?','Der laufende Stream endet bei allen Zuschauern. Spielstand, Uhr und Ticker werden gelöscht.'],chat:['Chat leeren?','Alle Chat-Nachrichten werden für alle gelöscht.'],rep:['Highlights löschen?','Alle Aufnahmen und Highlights auf diesem Gerät werden gelöscht.'],all:['Alles löschen?','Stream, Chat und Highlights werden gelöscht. Das lässt sich nicht rückgängig machen.']}[d.t];
      if(T&&ctrl())confirmBox(T[0],T[1],()=>doReset(d.t));return}
    case'teststream':{if(ST&&isLive(gameOf(ST.gid))&&!(ST.custom&&ST.custom.test)){toast('Es läuft gerade ein echter Stream. Beende ihn zuerst.');return}
-     const tg={id:'test',d:new Date(now()+60e3).toISOString(),h:'Grizzlys',a:'Testgegner',lg:'Teststream',v:'Nur zum Ausprobieren',stream:1,mode:'halves',test:true};
+     const tg=TESTG;
      if(!(ST&&ST.gid=='test'&&isLive(tg)))ST=null;openCam('test',tg);return}
    case'stufe':S.stufe=d.t;S.kteam='g';rPlan();return;
    case'kview':S.kview=d.t;rPlan();return;
