@@ -220,6 +220,10 @@ input,select{min-height:48px;padding:10px 14px;border-radius:12px;border:1.5px s
 .adv .bar{position:absolute;left:0;bottom:0;height:4px;background:var(--red);z-index:3;transition:width .3s linear}
 @keyframes rUp1{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes adSpin{to{transform:rotate(360deg)}}
+.crest.lgc{background:#fff;padding:calc(var(--s)*.08)}.crest.lgc img{width:100%;height:100%;object-fit:contain}
+.adv .spotw{display:grid;justify-items:center}.adv .slogo{width:min(72%,560px);max-height:40%;height:auto;object-fit:contain;filter:drop-shadow(0 8px 30px #ff660055)}
+.adv .sc.on .slogo{animation:slogo 1s cubic-bezier(.2,1.2,.3,1) both}
+@keyframes slogo{0%{opacity:0;transform:scale(.6);filter:blur(10px)}60%{opacity:1;filter:blur(0) drop-shadow(0 8px 30px #ff6600aa)}100%{transform:scale(1)}}
 </style>
 </head>
 <body>
@@ -273,13 +277,18 @@ const RESULTS=[
 const KIDS=[['2026-12-05','Spieltag 4','Turnhalle Mettlen, Pfäffikon'],['2027-01-16','Spieltag 5','MZH Dorf, Bäretswil'],['2027-01-30','Spieltag 6','Sporthalle Hüssenbüel, Hinwil'],['2027-03-20','Spieltag 7','MZH Dorf, Bäretswil']];
 const SPONS=['GGA Maur','Fuhr Buser Partner PBK','BK Natursteine','Zürcher Kantonalbank','Mobiliar Uster','Bösch Holzbau'];
 /* Werbespots: 3 Sponsoren vor dem Spiel, 3 nach dem Spiel. Logo/Video in der Verwaltung hochladen, Dateiname mit dem Schlüssel beginnen (z.B. zkb.png, boesch.mp4). */
-const SPOTS={vor:[{k:'zkb',n:'Zürcher Kantonalbank',w:'zkb.ch'},{k:'mobiliar',n:'Mobiliar Uster',w:'mobiliar.ch/uster'},{k:'gga',n:'GGA Maur',w:'gga.ch'}],
- nach:[{k:'boesch',n:'Bösch Holzbau',w:'boesch-holzbau.ch'},{k:'bk',n:'BK Natursteine',w:'kuster-natursteine.ch'},{k:'fuhr',n:'Fuhr Buser Partner PBK',w:'bau-oek.ch'}]};
+const SPOTS={vor:[{k:'zkb',n:'Zürcher Kantonalbank',w:'zkb.ch',s:'Die nahe Bank'},{k:'mobiliar',n:'Mobiliar Uster',w:'mobiliar.ch/uster',s:'Generalagentur Uster'},{k:'gga',n:'GGA Maur',w:'gga.ch',s:'Internet, TV und Telefon aus Maur'}],
+ nach:[{k:'boesch',n:'Bösch Holzbau',w:'boesch-holzbau.ch',s:'Zimmerei & Schreinerei in Fällanden'},{k:'bk',n:'BK Natursteine',w:'kuster-natursteine.ch',s:'Natursteinarbeiten'},{k:'fuhr',n:'Fuhr Buser Partner PBK',w:'bau-oek.ch',s:'Bauökonomie'}]};
 const ABBR={'Red Lions Frauenfeld II':'RLF','White Indians Inwil-Baar II':'WII','Züri Süd III':'ZSÜ','Zürich Oberland Pumas III':'ZOP','UHC Uster II':'UST','UHC R. Grabs-Werdenberg':'GRW','UHC Herisau':'HER','Innebandy Zürich 11 II':'IBZ','Glattal Falcons III':'GLF','Floorball Chur United II':'CHU','UHC S-G Wetzikon':'WET','UHC Zimmerberg Hawks':'ZBH','UHC Tägerwilen':'TÄG','I. M. Davos-Klosters':'DAV','Jona-Uznach Flames II':'JUF','FB Riders DBR':'RID','Grasshopper Club Zürich II':'GCZ'};
 const isG=n=>/^(Grizzlys|Unihockey am Greifensee)/.test(String(n));
 const gName=n=>String(n).replace(/^Unihockey am Greifensee/,'Grizzlys');
 const ab=n=>isG(n)?'GRI':(ABBR[n]||String(n).replace(/^(UHC|FB|UH|TV)\s+/i,'').slice(0,3).toUpperCase());
-const crest=(n,s=56)=>isG(n)?`<span class="crest g" style="--s:${s}px">${BEAR(s)}</span>`:`<span class="crest" style="--s:${s}px">${esc(ab(n))}</span>`;
+let LOGOS={};
+const slugT=n=>String(n||'').toLowerCase().replace(/ä/g,'a').replace(/ö/g,'o').replace(/ü/g,'u').replace(/é|è/g,'e').replace(/\b(i{1,3}|iv|\d+)$/,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+function logoOf(n){if(!n)return null;if(LOGOS[n])return LOGOS[n];const sl=slugT(n);if(LOGOS['#'+sl])return LOGOS['#'+sl];
+  let best=null,bl=0;for(const k in LOGOS){if(k[0]!='#')continue;const ks=k.slice(1);if(sl.startsWith(ks)&&ks.length>bl){best=LOGOS[k];bl=ks.length}}
+  if(best)return best;const bs=(BESJ&&BESJ.comps||[]).flatMap(c=>c.table&&c.table.rows||[]).find(r=>r.team==n&&r.logo);return bs?bs.logo:null}
+const crest=(n,s=56)=>{if(isG(n))return`<span class="crest g" style="--s:${s}px">${BEAR(s)}</span>`;const u=safeImg(logoOf(n));return u?`<span class="crest lgc" style="--s:${s}px"><img src="${esc(u)}" alt="" loading="lazy"></span>`:`<span class="crest" style="--s:${s}px">${esc(ab(n))}</span>`};
 const dDay=d=>new Date(d).toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'2-digit'});
 const dTime=d=>new Date(d).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'});
 const modeOf=g=>g.mode||(/Herren|U18/.test(g.h+g.a)?'halves':'free');
@@ -578,10 +587,16 @@ function rPlan(){
   $('app').innerHTML=`<h1 class="w">Spielplan</h1><p class="mut" style="margin:10px 0 20px">Saison 2026/27 · Herren 4. Liga Gruppe 5 · Junioren U18C Gruppe 5 · Nachwuchs BESJ-Liga</p>
   <div class="row" style="justify-content:space-between"><div class="seg">${[['alle','Alle'],['herren','Herren'],['u18','U18'],['kids','Nachwuchs']].map(([k,n])=>`<button data-a="tab" data-t="${k}" class="${t==k?'on':''}">${n}</button>`).join('')}</div><button class="btn ghost sm" data-a="cal">📅 Kalender abonnieren</button></div>
   ${t=='kids'?kidsHTML():
-  `<div class="sec" style="margin-top:22px"><h2 class="w" style="margin-bottom:14px">Kommende Spiele</h2><div class="list">${GAMES.filter(g=>f(g.h+g.a)).map(gameRow).join('')}</div></div>
+  `${t=='herren'||t=='u18'?leagueTable(t):''}<div class="sec" style="margin-top:22px"><h2 class="w" style="margin-bottom:14px">Kommende Spiele</h2><div class="list">${GAMES.filter(g=>f(g.h+g.a)).map(gameRow).join('')}</div></div>
    <div class="sec"><h2 class="w" style="margin-bottom:14px">Resultate</h2><div class="list">${RESULTS.filter(r=>f(r[1]+r[2])).map(resRow).join('')}</div></div>`}
+  ${t=='alle'?['herren','u18'].map(leagueTable).join(''):''}
   ${t=='kids'?'':'<p class="note">Quelle: grizzlys.club/spielplan, Stand 30.11.2026. Herren und U18 spielen mit 2 Dritteln. Spiele ohne Drittel (Nachwuchs, eigene Spiele) dauern höchstens 30 Minuten: nur Zeit starten und stoppen, bei 30:00 stoppt die Uhr automatisch.</p>'}`;
 }
+
+function leagueTable(k){const T=S.tables&&S.tables.tables&&S.tables.tables[k];if(!T||!T.rows||!T.rows.length)return'';
+  return`<div class="sec" style="margin-top:22px"><div class="sech"><h2 class="w" style="font-size:20px">${k=='herren'?'Tabelle Herren':'Tabelle U18'}</h2><span class="small mut">${esc(String(T.name||'').replace(/^Tabelle\s*/,''))}${T.stand?' · Stand '+esc(T.stand):''}</span></div>
+  <div class="card" style="padding:6px 8px;overflow-x:auto"><table class="tbl"><thead><tr><th>#</th><th style="text-align:left">Team</th><th>Sp</th><th>S</th><th>U</th><th>N</th><th>Tore</th><th>TD</th><th>Pt</th></tr></thead><tbody>
+  ${T.rows.map(r=>`<tr class="${r.me?'gr':''}"><td>${+r.platz||''}</td><td style="text-align:left"><span class="row" style="gap:8px;flex-wrap:nowrap">${r.me?`<span class="crest g" style="--s:24px">${BEAR(24)}</span>`:kcrest(r.team,r.logo,24)}<span>${esc(r.team)}</span></span></td><td>${+r.sp}</td><td>${+r.s}</td><td>${+r.u}</td><td>${+r.n}</td><td>${esc(r.tore)}</td><td>${(+r.td>0?'+':'')+(+r.td)}</td><td><b>${+r.pt}</b></td></tr>`).join('')}</tbody></table><p class="small mut" style="margin:8px 6px">Quelle: swiss unihockey über grizzlys.club · wird automatisch aktualisiert</p></div></div>`}
 
 
 /* ---------- Nachwuchs (BESJ-Liga Zone Zürich, data/besj.json per GitHub Action) ---------- */
@@ -592,8 +607,8 @@ async function loadBesj(){
   if(view()=='spielplan'&&S.tab=='kids')rPlan();
   if(view()=='live'&&$('cam').hidden)rHome();
 }
-const safeImg=u=>typeof u=='string'&&(/^logos\/[\w.-]+$/.test(u)||/^https:\/\/besjliga\.ch\/vereinslogos\/[\w.-]+$/.test(u))?u:null;
-function kcrest(name,logo,s=30){if(isG(name))return`<span class="crest g" style="--s:${s}px">${BEAR(s)}</span>`;const u=safeImg(logo);return u?`<img class="lg" src="${esc(u)}" width="${s}" height="${s}" alt="" style="background:#fff;object-fit:contain;padding:2px">`:`<span class="crest" style="--s:${s}px">${esc(String(name).slice(0,2).toUpperCase())}</span>`}
+const safeImg=u=>typeof u=='string'&&(/^logos\/(club\/)?[\w.-]+$/.test(u)||/^sponsors\/[\w.-]+$/.test(u)||/^https:\/\/besjliga\.ch\/vereinslogos\/[\w.-]+$/.test(u))?u:null;
+function kcrest(name,logo,s=30){if(isG(name))return`<span class="crest g" style="--s:${s}px">${BEAR(s)}</span>`;const u=safeImg(logo)||safeImg(logoOf(name));return u?`<img class="lg" src="${esc(u)}" width="${s}" height="${s}" alt="" style="background:#fff;object-fit:contain;padding:2px">`:`<span class="crest" style="--s:${s}px">${esc(String(name).slice(0,2).toUpperCase())}</span>`}
 function kidsHTML(){
   if(besjState=='load'){return'<div class="card" style="margin-top:18px">Nachwuchs-Daten werden geladen …</div>'}
   if(besjState=='err'||!BESJ)return`<div class="card" style="margin-top:18px"><h3>Nachwuchs-Daten noch nicht da</h3><p class="mut small" style="margin:8px 0 0">Die Spiele und Tabellen der BESJ-Liga werden auf GitHub automatisch geholt (alle 3 Stunden, samstags alle 10 Minuten). In der Vorschau in Claude gibt es sie nicht.</p></div>
@@ -767,7 +782,8 @@ function sbHTML(g){
 }
 
 /* ---------- Werbespot: je 20 Sekunden am Anfang und am Ende ---------- */
-function spotHTML(x){const f=S.spons.find(o=>o.name.toLowerCase().startsWith(x.k));
+function spotHTML(x){const f=S.spons.find(o=>o.name.toLowerCase().startsWith(x.k));const lg=LOGOS['$'+x.k];
+  if(!f&&lg)return`<div class="spotw"><div class="t2 a2" style="margin-bottom:22px">Partner der Grizzlys</div><img class="slogo a1" src="${esc(lg)}" alt="${esc(x.n)}">${x.s?`<div class="t1 a3" style="font-size:clamp(15px,2.8vw,28px);margin-top:22px;font-family:Inter;font-weight:800">${esc(x.s)}</div>`:''}<div class="t2 a4" style="color:#fff;letter-spacing:.2em;margin-top:14px">${esc(x.w)}</div></div>`;
   const m=f?(f.video?`<video class="spot a1" src="${esc(f.url)}" autoplay muted playsinline loop></video>`:`<img class="spot a1" src="${esc(f.url)}" alt="${esc(x.n)}" style="max-height:46%;padding:14px 22px">`):`<div class="big1 a1" style="font-size:clamp(26px,6.4vw,70px)">${esc(x.n)}</div>`;
   return f&&f.video?`<div style="width:100%;height:100%;display:grid;place-items:center">${m}</div>`:`<div><div class="t2 a2" style="margin-bottom:16px">Partner der Grizzlys</div>${m}${f?`<div class="t1 a3" style="font-size:clamp(18px,3.6vw,36px);margin-top:16px">${esc(x.n)}</div>`:''}<div class="t2 a4" style="color:#fff;letter-spacing:.2em;margin-top:12px">${esc(x.w)}</div></div>`}
 function adScenes(g,p){
@@ -930,6 +946,9 @@ async function loadCfg(){try{const r=await fetch('config.json',{cache:'no-cache'
 async function loadStatic(){
   try{const r=await fetch('data/news.json',{cache:'no-cache'});if(r.ok){const j=await r.json();if(j&&Array.isArray(j.news)&&j.news.length>=3)S.news=j.news}}catch(e){}
   try{const r=await fetch('data/calendars.json',{cache:'no-cache'});if(r.ok)S.cals=await r.json()}catch(e){}
+  try{const r=await fetch('data/logos.json',{cache:'no-cache'});if(r.ok){const j=await r.json();if(j&&typeof j=='object')LOGOS=j}}catch(e){}
+  try{const r=await fetch('data/tables.json',{cache:'no-cache'});if(r.ok){const j=await r.json();if(j&&j.tables)S.tables=j}}catch(e){}
+  if(['spielplan','live','teams'].includes(view())&&$('cam').hidden)rerender();
 }
 const keyOf=g=>g.test?'test-'+now().toString(36):String(g.id).startsWith('c')?String(g.id):g.id+'-'+String(g.d).slice(0,10);
 const teamOf=g=>g?(g.test?'Grizzlys Herren':isG(g.h)?gName(g.h):isG(g.a)?gName(g.a):gName(g.h)):'';
