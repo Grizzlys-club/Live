@@ -477,7 +477,7 @@ function rPlan(){
   ${t=='kids'?kidsHTML():
   `<div class="sec" style="margin-top:22px"><h2 class="w" style="margin-bottom:14px">Kommende Spiele</h2><div class="list">${GAMES.filter(g=>f(g.h+g.a)).map(gameRow).join('')}</div></div>
    <div class="sec"><h2 class="w" style="margin-bottom:14px">Resultate</h2><div class="list">${RESULTS.filter(r=>f(r[1]+r[2])).map(resRow).join('')}</div></div>`}
-  ${t=='kids'?'':'<p class="note">Quelle: grizzlys.club/spielplan, Stand 30.11.2026. Herren und U18 spielen mit 2 Dritteln. Ein Nachwuchs-Spiel in der BESJ-Liga dauert höchstens 20 Minuten: nur Zeit starten und stoppen, bei 20:00 stoppt die Uhr automatisch.</p>'}`;
+  ${t=='kids'?'':'<p class="note">Quelle: grizzlys.club/spielplan, Stand 30.11.2026. Herren und U18 spielen mit 2 Dritteln. Spiele ohne Drittel (Nachwuchs, eigene Spiele) dauern höchstens 30 Minuten: nur Zeit starten und stoppen, bei 30:00 stoppt die Uhr automatisch.</p>'}`;
 }
 
 
@@ -578,7 +578,7 @@ function rWatch(){
     <div class="card"><div class="seg" style="width:100%"><button data-a="wtab" data-t="tick" class="${S.wtab=='tick'?'on':''}" style="flex:1">Ticker</button><button data-a="wtab" data-t="chat" class="${S.wtab=='chat'?'on':''}" style="flex:1">Chat</button></div>
      <ul class="feed" id="tick" ${S.wtab=='tick'?'':'hidden'}></ul>
      <div ${S.wtab=='chat'?'':'hidden'}><ul class="feed chat" id="chat"></ul><form class="row" id="cf" style="margin-top:12px"><input id="ci" placeholder="Nachricht …" maxlength="200" style="flex:1" aria-label="Chat-Nachricht"><button class="btn red">Senden</button></form></div></div>
-    <div class="card small"><b>📍 ${esc(g.v||'–')}</b><div class="mut" style="margin-top:4px">${modeOf(g)=='free'?'Max. 20 Minuten, keine Drittel':'2 Drittel'}</div></div></div></div>
+    <div class="card small"><b>📍 ${esc(g.v||'–')}</b><div class="mut" style="margin-top:4px">${modeOf(g)=='free'?'Max. 30 Minuten, keine Drittel':'2 Drittel'}</div></div></div></div>
   <p class="note">Spielstand, Uhr, Ticker, Torbanner, Chat und Zuschauerzahl laufen in Echtzeit auf allen Geräten, die diese Seite offen haben. Das Videobild braucht später einen Streaming-Dienst.</p>`;
   $('cf').onsubmit=e=>{e.preventDefault();const t=$('ci').value.trim();if(!t)return;$('ci').value='';sendChat(t)};
   attach($('wv'));lastRev=-1;paintWatch();paintChat();paintConn();
@@ -669,7 +669,7 @@ function customForm(kid,ph,pa){
   $('modal').innerHTML=`<form class="card" id="cfm"><h2 class="w">Eigenes Spiel streamen</h2>
    <label>Heimteam<input id="ch" required value="${esc(ph||(kid?'Grizzlys Nachwuchs':'Grizzlys'))}"></label>
    <label>Gegner<input id="ca" required placeholder="z. B. UHC Uster" value="${esc(pa||'')}"></label>
-   <label>Zeitmodus<select id="cm"><option value="free" ${kid?'selected':''}>Nur Zeit (max. 20 Min.)</option><option value="halves" ${kid?'':'selected'}>2 Drittel</option></select></label>
+   <label>Zeitmodus<select id="cm"><option value="free" ${kid?'selected':''}>Nur Zeit (max. 30 Min.)</option><option value="halves" ${kid?'':'selected'}>2 Drittel</option></select></label>
    <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-a="modalx">Abbrechen</button><button class="btn red">📹 Kamera öffnen</button></div></form>`;
   $('cfm').onsubmit=e=>{e.preventDefault();const g={id:'c'+now().toString(36),d:new Date().toISOString(),h:$('ch').value.trim().slice(0,40),a:$('ca').value.trim().slice(0,40),lg:kid?'Nachwuchs · '+kid:'Freundschaftsspiel',v:'',stream:1,mode:$('cm').value};$('modal').hidden=true;ST=null;openCam(g.id,g)};
 }
@@ -742,7 +742,7 @@ let lastB=0;
 setInterval(()=>{
   if(ST&&ctrl()){
     if((ST.phase=='adIn'||ST.phase=='adOut')&&adLeft()<=0){if(ST.phase=='adIn'){ST.ss=0;ST.ssAt=now();setPhase('live');startRec()}else{setPhase('ended');stopRec()}}
-    if(ST.phase=='live'&&ST.run&&ST.per<3){const free=ST.mode=='free',max=free?1200:ST.per==2?ST.len/4:ST.len;if(clock()>=max){setRun(false);ST.el=max;addEv('info',free?'Spielzeit abgelaufen (20 Min.) – Schlusspfiff':PER[ST.per]+' – Zeit abgelaufen');broadcast();renderCamBar()}}
+    if(ST.phase=='live'&&ST.run&&ST.per<3){const free=ST.mode=='free',max=free?1800:ST.per==2?ST.len/4:ST.len;if(clock()>=max){setRun(false);ST.el=max;addEv('info',free?'Spielzeit abgelaufen (30 Min.) – Schlusspfiff':PER[ST.per]+' – Zeit abgelaufen');broadcast();renderCamBar()}}
     ST.pens=ST.pens.filter(p=>p.end>clock());
     if(now()-lastB>(room?2000:4000)){lastB=now();broadcast()}
   }
