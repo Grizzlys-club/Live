@@ -36,6 +36,14 @@ jobs:
         working-directory: worker
         run: |
           W="npx -y wrangler@4"
+          API="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain"
+          SUB=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$API" | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{process.stdout.write((JSON.parse(d).result||{}).subdomain||'')}catch(e){}})")
+          if [ -z "$SUB" ]; then
+            for name in grizzlys grizzlys-live grizzlys-club; do
+              R=$(curl -s -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "content-type: application/json" --data "{\"subdomain\":\"$name\"}" "$API")
+              echo "$R" | grep -q '"success":true' && { echo "Subdomain: $name.workers.dev"; break; }
+            done
+          fi
           $W r2 bucket create grizzlys-replays >/dev/null 2>&1 || true
           R2=0
           if $W r2 bucket list 2>/dev/null | grep -q grizzlys-replays; then R2=1; fi
