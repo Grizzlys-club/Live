@@ -240,6 +240,7 @@ function snapshot(){return{...ST,el:clock(),ss:sSec(),ad:adLeft(),ban:ST.ban?{..
 function broadcast(){if(!ctrl()||!ST)return;if(room)room.emit('state',snapshot()).catch(()=>{});else if(sb)sbPush()}
 function applyState(d,force){
   if(!d||typeof d!='object'||(ctrl()&&!force))return;
+  if(d.reset){ST=null;rerender();return}
   const t=now(),prev=ST&&ST.phase,lag=Math.min(3600,Math.max(0,(t-(+d.sentAt||t))/1000));
   ST={...d,at:t,ssAt:t,adAt:t,ev:Array.isArray(d.ev)?d.ev:[],pens:Array.isArray(d.pens)?d.pens:[]};
   if(ST.run)ST.el=(+ST.el||0)+lag*(ST.fast?20:1);
@@ -310,11 +311,12 @@ async function sbJoin(){
    .on('broadcast',{event:'react'},({payload})=>{if(payload&&typeof payload.e=='string')burst(payload.e.slice(0,4))})
    .on('postgres_changes',{event:'*',schema:'public',table:'live_state'},p=>{const r=p.new;if(r&&r.id=='current'&&r.state)applyState(r.state)})
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'chat'},p=>{const r=p.new;if(r)addChat(r)})
+   .on('postgres_changes',{event:'DELETE',schema:'public',table:'chat'},p=>{const id=p.old&&p.old.id;const i=chat.findIndex(m=>m.id==id);if(i>=0){chat.splice(i,1);paintChat()}})
    .subscribe(async st=>{S.conn=st==='SUBSCRIBED';paintConn();if(S.conn){try{await sbChan.track({n:S.name.slice(0,30),at:now()})}catch(e){}}});
   try{const {data}=await sb.from('live_state').select('state').eq('id','current').maybeSingle();if(data&&data.state&&(!ctrl()||!ST))applyState(data.state,true)}catch(e){}
   try{const {data}=await sb.from('chat').select('id,game_id,user_id,name,msg,created_at').order('id',{ascending:false}).limit(60);(data||[]).reverse().forEach(addChat)}catch(e){}
 }
-function addChat(r){const id='db'+r.id;if(seen.has(id))return;seen.add(id);chat.push({nick:String(r.name||'Fan').slice(0,40),t:String(r.msg||'').slice(0,200),me:r.user_id===sbUid,g:r.game_id});if(chat.length>80)chat.shift();paintChat()}
+function addChat(r){const id='db'+r.id;if(seen.has(id))return;seen.add(id);chat.push({id:r.id,nick:String(r.name||'Fan').slice(0,40),t:String(r.msg||'').slice(0,200),me:r.user_id===sbUid,g:r.game_id});if(chat.length>80)chat.shift();paintChat()}
 function askCode(){
   $('modal').hidden=false;
   $('modal').innerHTML=`<form class="card" id="acf"><h2 class="w">Admin bestätigen</h2><p class="mut" style="margin:0">Dein Konto ist Admin. Gib auf diesem Gerät einmal den Admin-Code ein.</p>
@@ -322,6 +324,30 @@ function askCode(){
    <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-a="modalx">Später</button><button class="btn red">Bestätigen</button></div></form>`;
   $('acf').onsubmit=async e=>{e.preventDefault();if((await sha(S.email+':'+$('acc').value.trim()))!==ADMIN_KEY){$('acerr').hidden=false;return}
     try{localStorage.setItem('gl_admin_'+sbUid,'1')}catch(x){}S.admin=true;S.adminPending=false;$('modal').hidden=true;rerender()};
+}
+function confirmBox(title,text,yes){
+  $('modal').hidden=false;
+  $('modal').innerHTML=`<div class="card" style="width:min(440px,100%);display:grid;gap:12px"><h2 class="w" style="font-size:22px">${esc(title)}</h2><p class="mut" style="margin:0">${esc(text)}</p>
+   <div class="row" style="justify-content:flex-end"><button class="btn ghost" data-a="modalx">Abbrechen</button><button class="btn red" id="cyes">Ja, löschen</button></div></div>`;
+  $('cyes').onclick=()=>{$('modal').hidden=true;yes()};
+}
+async function doReset(k){
+  const errs=[];
+  if(k=='stream'||k=='all'){
+    try{if(rec&&rec.state!='inactive'){rec.onstop=null;rec.stop()}}catch(e){}rec=null;
+    if(cam.stream){cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null}
+    $('cam').hidden=true;$('sheet').hidden=true;document.body.style.overflow='';
+    ST=null;
+    if(room)room.emit('state',{reset:true,sentAt:now()}).catch(()=>{});
+    if(sb){const {error}=await sb.from('live_state').upsert({id:'current',state:{reset:true,sentAt:now()},updated_at:new Date().toISOString()});if(error)errs.push('Stream')}
+  }
+  if(k=='chat'||k=='all'){
+    if(sb){const {error}=await sb.from('chat').delete().gt('id',0);if(error)errs.push('Chat')}
+    chat.length=0;seen.clear();
+  }
+  if(k=='rep'||k=='all'){S.replays.forEach(r=>{try{if(r.src&&r.src.startsWith('blob:'))URL.revokeObjectURL(r.src)}catch(e){}});S.replays=[];S.recUrl=null}
+  toast(errs.length?'Nicht alles hat geklappt: '+errs.join(', '):'Erledigt.');
+  rerender();
 }
 function sbPush(){
   const go_=async()=>{sbLast=now();sbTimer=null;try{const {error}=await sb.from('live_state').upsert({id:'current',state:snapshot(),updated_at:new Date().toISOString()});if(error)console.warn(error.message)}catch(e){}};
@@ -420,6 +446,13 @@ function rHome(){
   <section class="sec cols"><div><div class="sech"><h2 class="w">Resultate</h2><a href="#spielplan" class="btn ghost sm">Spielplan</a></div><div class="list">${RESULTS.slice(0,5).map(resRow).join('')}</div></div>
    <div><div class="sech"><h2 class="w">Form</h2></div><div class="card"><div class="form">${form.map(k=>`<i class="${k}">${k=='w'?'S':k=='l'?'N':'U'}</i>`).join('')}</div><p class="small mut" style="margin:12px 0 0">Letzte 6 Spiele, neustes links. S Sieg, N Niederlage, U Unentschieden.</p></div>
     <div class="sech" style="margin-top:28px"><h2 class="w" style="font-size:20px">Partner</h2></div><div class="spons">${SPONS.map(s=>`<span>${esc(s)}</span>`).join('')}</div></div></section>
+  ${ctrl()?`<section class="sec"><div class="sech"><h2 class="w">Verwaltung</h2><span class="small mut">nur für Admins</span></div>
+   <div class="card" style="display:grid;gap:10px">
+    <div class="row" style="justify-content:space-between"><div><b>Stream zurücksetzen</b><div class="small mut">Beendet den laufenden Stream bei allen und setzt Spielstand, Uhr und Ticker auf null.</div></div><button class="btn ghost" data-a="reset" data-t="stream">Zurücksetzen</button></div>
+    <div class="row" style="justify-content:space-between"><div><b>Chat leeren</b><div class="small mut">Löscht alle Chat-Nachrichten für alle.</div></div><button class="btn ghost" data-a="reset" data-t="chat">Chat löschen</button></div>
+    <div class="row" style="justify-content:space-between"><div><b>Highlights löschen</b><div class="small mut">Löscht alle Aufnahmen und Highlights auf diesem Gerät.</div></div><button class="btn ghost" data-a="reset" data-t="rep">Highlights löschen</button></div>
+    <div class="row" style="justify-content:space-between;padding-top:10px;border-top:1px solid #ffffff14"><div><b>Alles zurücksetzen</b><div class="small mut">Stream, Chat und Highlights auf einmal. Dein Konto bleibt.</div></div><button class="btn red" data-a="reset" data-t="all">Alles löschen</button></div>
+   </div></section>`:''}
   <p class="note">Spiele, Resultate und Sponsoren: grizzlys.club, Stand 30.11.2026. Die gestreamten Spiele (Heimspiele) sind ein Vorschlag.</p>`;
 }
 function clampS(){return innerWidth<640?56:76}
@@ -659,6 +692,8 @@ function act(a,el){
    case'watch':S.gid=d.g;go('watch');return;
    case'golive':{const g=gameOf(d.g);if(g&&!isLive(g)&&now()<startAt(g)){toast('Der Stream lässt sich erst ab '+fmtStart(g)+' starten (5 Minuten vor Anpfiff).');return}openCam(d.g);return}
    case'custom':customForm(d.kid,d.h,d.aw);return;
+   case'reset':{const T={stream:['Stream zurücksetzen?','Der laufende Stream endet bei allen Zuschauern. Spielstand, Uhr und Ticker werden gelöscht.'],chat:['Chat leeren?','Alle Chat-Nachrichten werden für alle gelöscht.'],rep:['Highlights löschen?','Alle Aufnahmen und Highlights auf diesem Gerät werden gelöscht.'],all:['Alles löschen?','Stream, Chat und Highlights werden gelöscht. Das lässt sich nicht rückgängig machen.']}[d.t];
+     if(T&&ctrl())confirmBox(T[0],T[1],()=>doReset(d.t));return}
    case'teststream':{if(ST&&isLive(gameOf(ST.gid))&&!(ST.custom&&ST.custom.test)){toast('Es läuft gerade ein echter Stream. Beende ihn zuerst.');return}
      const tg={id:'test',d:new Date(now()+60e3).toISOString(),h:'Grizzlys',a:'Testgegner',lg:'Teststream',v:'Nur zum Ausprobieren',stream:1,mode:'halves',test:true};
      if(!(ST&&ST.gid=='test'&&isLive(tg)))ST=null;openCam('test',tg);return}
