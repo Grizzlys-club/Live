@@ -29,9 +29,9 @@ try {
     const dm = text.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})?/);
     let date = null;
     if (dm) { let y = dm[3] ? +dm[3] : year; const d = new Date(Date.UTC(y, +dm[2] - 1, +dm[1])); if (d > new Date(Date.now() + 864e5 * 2)) d.setUTCFullYear(y - 1); date = d.toISOString().slice(0, 10); }
-    const body = text.replace(/^\s*\d{1,2}\.\d{1,2}\.(\d{4})?\s*/, '').slice(0, 400);
+    const body = text.replace(/^\s*\d{1,2}\.\d{1,2}\.(\d{4})?\s*/, '').replace(/^\d+\s+Bilder?\s+/i, '').replace(/\s*\d{1,2}\.\d{1,2}\.(\d{4})?\s*$/, '').replace(/^\s*\d{1,2}\.\d{1,2}\.\s*/, '').slice(0, 400);
     if (body.length < 8) continue;
-    const title = body.split(/(?<=[.!?])\s|\s[🐻🚧🙌🙁]/u)[0].slice(0, 90);
+    const title = body.split(/(?<=[.!?])\s/u)[0].replace(/\s*\d{1,2}\.\d{1,2}\.(\d{4})?\s*$/, '').replace(/^"|"$/g, '').slice(0, 90);
     const imgs = [...new Set([...b.matchAll(/news-bilder\/(\d{8,})\.jpg/g)].map(m => m[1]))].slice(0, 6);
     news.push({ date, title, text: body, img, imgs, link: URL_ + '#b-' + anchor });
   }
