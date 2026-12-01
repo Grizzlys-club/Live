@@ -56,9 +56,16 @@ jobs:
           $W deploy 2>&1 | tee deploy.log
           printf '%s' "$CF_APP_ID" | $W secret put CF_APP_ID
           printf '%s' "$CF_APP_SECRET" | $W secret put CF_APP_SECRET
+          VPUB=$(node -e "try{process.stdout.write(require('../config.json').vapid||'')}catch(e){}")
+          if [ -z "$VPUB" ]; then
+            KEYS=$(node ../scripts/gen-vapid.mjs)
+            VPUB=$(node -e "process.stdout.write(JSON.parse(process.argv[1]).pub)" "$KEYS")
+            node -e "process.stdout.write(JSON.parse(process.argv[1]).priv)" "$KEYS" | $W secret put VAPID_PRIVATE
+            printf '%s' "$VPUB" | $W secret put VAPID_PUBLIC
+          fi
           URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)
           if [ -z "$URL" ]; then echo "Keine Worker-Adresse gefunden"; exit 1; fi
-          echo "{\"worker\":\"$URL\",\"r2\":$R2}" > ../config.json
+          echo "{\"worker\":\"$URL\",\"r2\":$R2,\"vapid\":\"$VPUB\"}" > ../config.json
           cat ../config.json
       - name: Adresse speichern
         if: steps.check.outputs.ok == '1'

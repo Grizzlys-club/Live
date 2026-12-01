@@ -19,6 +19,8 @@ Livestream-Webseite der Grizzlys (Unihockey am Greifensee).
 | `logo.png` | Clublogo |
 | `scripts/update-besj.mjs` | Holt Spiele und Tabellen von besjliga.ch |
 | `.github/workflows/besj.yml` | Startet das Skript automatisch (samstags alle 10 Min., sonst alle 3 Std.) |
+| `supabase/update-3.sql` | Push-Benachrichtigungen (Abos) |
+| `worker/push.js`, `scripts/gen-vapid.mjs` | Push-Versand und Schlüssel (werden automatisch erstellt) |
 | `supabase/update-2.sql` | Erweiterung: Spieler, Tippspiel, Spieler des Spiels, Statistik, Highlights, Sponsoren, Admins |
 | `worker/index.js` | Video-Server auf Cloudflare (Livestream an alle, Aufnahmen speichern) |
 | `.github/workflows/worker.yml` | Lädt den Video-Server hoch, sobald die Cloudflare-Secrets eingetragen sind |

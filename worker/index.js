@@ -1,5 +1,6 @@
 // Grizzlys Live – Video-Server auf Cloudflare
 // Vermittelt Livestreams über Cloudflare Realtime (SFU) und speichert Aufnahmen in R2.
+import { sendPush } from './push.js';
 const SFU = 'https://rtc.live.cloudflare.com/v1/apps/';
 const ALLOWED = [/^https:\/\/grizzlys-club\.github\.io$/, /^https:\/\/([a-z0-9-]+\.)?grizzlys\.club$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
 
@@ -44,7 +45,7 @@ export default {
     const h = cors(req), url = new URL(req.url), p = url.pathname;
     if (req.method === 'OPTIONS') return new Response(null, { headers: h });
     try {
-      if (p === '/' ) return json({ ok: true, service: 'grizzlys-live', r2: !!env.REPLAYS }, 200, h);
+      if (p === '/' ) return json({ ok: true, service: 'grizzlys-live', r2: !!env.REPLAYS, push: !!env.VAPID_PUBLIC }, 200, h);
 
       // Aufnahmen abspielen (mit Spulen über Range-Requests)
       if (p.startsWith('/replay/') && (req.method === 'GET' || req.method === 'HEAD')) {
@@ -87,6 +88,21 @@ export default {
         const { session, ...rest } = await req.json();
         const r = await sfu(env, '/sessions/' + encodeURIComponent(session) + '/tracks/close', 'PUT', rest);
         return json(r.data, r.status, h);
+      }
+
+      // Push-Benachrichtigungen an alle (nur Admins)
+      if (p === '/push/send' && req.method === 'POST') {
+        if (!env.VAPID_PRIVATE || !env.VAPID_PUBLIC) return json({ error: 'Push ist nicht eingerichtet' }, 501, h);
+        if (!(await isAdmin(user, env))) return json({ error: 'Nur Admins' }, 403, h);
+        const b = await req.json();
+        const msg = JSON.stringify({ title: String(b.title || 'Grizzlys Live').slice(0, 80), body: String(b.body || '').slice(0, 200), url: String(b.url || '').slice(0, 300), tag: String(b.tag || 'grizzlys').slice(0, 40) });
+        const r = await fetch(env.SUPABASE_URL + '/rest/v1/push_subs?select=endpoint,p256dh,auth', { headers: { apikey: env.SUPABASE_KEY, authorization: 'Bearer ' + user.token } });
+        if (!r.ok) return json({ error: 'Abos konnten nicht geladen werden' }, 500, h);
+        const subs = await r.json();
+        let ok = 0, gone = [];
+        await Promise.all(subs.map(async s => { try { const st = await sendPush(s, msg, env); if (st >= 200 && st < 300) ok++; else if (st === 404 || st === 410) gone.push(s.endpoint); } catch (e) {} }));
+        if (gone.length) await fetch(env.SUPABASE_URL + '/rest/v1/push_subs?endpoint=in.(' + gone.map(e => '"' + e.replace(/"/g, '') + '"').join(',') + ')', { method: 'DELETE', headers: { apikey: env.SUPABASE_KEY, authorization: 'Bearer ' + user.token } });
+        return json({ sent: ok, total: subs.length, removed: gone.length }, 200, h);
       }
 
       // Aufnahmen hochladen (nur Admins, in Teilen)

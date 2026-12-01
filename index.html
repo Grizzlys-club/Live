@@ -471,6 +471,7 @@ function rHome(){
     <div class="team r w">${crest(g.a,clampS())}<span>${esc(g.a)}</span></div></div>
    <div class="hfoot"><div>${live?`<div class="mut small">Jetzt live – ${S.peers||1} schauen zu</div>`:`<div class="cd" data-cd="${esc(g.id)}">${cdHTML(g)}</div><div class="mut small" style="margin-top:6px">bis Anpfiff · Stream ab 5 Minuten vorher · 📍 ${esc(g.v||'')}</div>`}</div>
     <div class="row"><button class="btn ${live?'red':'white'}" data-a="watch" data-g="${esc(g.id)}">${live?'▶ Jetzt schauen':'Zur Stream-Seite'}</button>${ctrl()?liveBtn(g,'ghost'):''}</div></div></section>
+  <div id="pushcard" style="margin-top:18px"></div>
   <section class="sec"><div class="sech"><h2 class="w">Nächste Spiele</h2><span class="small mut" style="flex-basis:100%;order:3;margin-top:-6px">Das nächste Spiel jedes Teams</span><a href="#spielplan" class="btn ghost sm">Alle</a></div><div class="list">${nextAll(8)}</div></section>
   <section class="sec"><div class="sech"><h2 class="w">Livestreams</h2>${ctrl()?'<div class="row"><button class="btn ghost sm" data-a="teststream">🧪 Teststream</button><button class="btn ghost sm" data-a="custom">＋ Eigenes Spiel streamen</button></div>':''}</div>
    <div class="rail">${streams.map(x=>`<div class="scard"><div class="row" style="justify-content:space-between"><span class="small mut">${x.test?'Immer verfügbar':esc(dDay(x.d))+' · '+esc(dTime(x.d))}</span>${isLive(x)?'<span class="pill live">LIVE</span>':x.test?'<span class="pill" style="background:#f0b43c;color:#111">TEST</span>':'<span class="pill">📺 HD</span>'}</div>
@@ -500,7 +501,7 @@ function rHome(){
    </div>
    </div></section>`:''}
   <p class="note">Spiele, Resultate und Sponsoren: grizzlys.club, Stand 30.11.2026. Die gestreamten Spiele (Heimspiele) sind ein Vorschlag.</p>`;
-  bindAdmin();
+  bindAdmin();paintPush();
 }
 function clampS(){return innerWidth<640?56:76}
 function clockLabel(){if(!ST)return'';const g=gameOf(ST.gid);if(ST.phase!='live')return{setup:'Gleich live',adIn:'Werbung',adOut:'Werbung',ended:'Final'}[ST.phase]||'';return ST.mode=='free'?mmss(clock()):ST.per==3?'Penaltys':PSH[ST.per]+' · '+mmss(clock())}
@@ -680,7 +681,8 @@ function rMehr(){
     <div class="sec" style="margin-top:22px"><h3 style="margin-bottom:10px">Sponsoren</h3><div class="spons">${SPONS.map(x=>`<span>${esc(x)}</span>`).join('')}</div></div>`;
   $('app').innerHTML=`<h1 class="w">Verein</h1><p class="mut" style="margin:10px 0 18px">News, Mitmachen, Anlässe und alles über die Grizzlys.</p>
    <div class="scroll" style="display:flex;gap:6px;padding-bottom:4px">${tabs.map(([k,n])=>`<button class="btn sm ${sec==k?'white':''}" style="flex:none" data-a="msec" data-t="${k}">${n}</button>`).join('')}</div>
-   <div style="margin-top:18px">${b}</div><div style="margin-top:22px">${installCard()}</div><p class="note">Quelle: grizzlys.club, Stand 01.12.2026. Powered by Kirche Wigarten.</p>`;
+   <div style="margin-top:18px">${b}</div><div style="margin-top:22px;display:grid;gap:12px">${installCard()}<div id="pushcard"></div></div><p class="note">Quelle: grizzlys.club, Stand 01.12.2026. Powered by Kirche Wigarten.</p>`;
+  paintPush();
 }
 function nextAll(n){
   const t0=new Date();t0.setHours(0,0,0,0);
@@ -778,7 +780,7 @@ async function startCam(){
 }
 function openCam(gid,obj,nocam){
   const g=obj||gameOf(gid)||nextStream();
-  if(!ST||ST.phase=='ended'||(ST.gid!=g.id&&!isLive(gameOf(ST.gid)))){ST=fresh(g);S.gid=g.id;stat={peak:0,sum:0,n:0,samples:[],last:0};broadcast()}else S.gid=ST.gid;
+  if(!ST||ST.phase=='ended'||(ST.gid!=g.id&&!isLive(gameOf(ST.gid)))){ST=fresh(g);S.gid=g.id;stat={peak:0,sum:0,n:0,samples:[],last:0};broadcast();if(!nocam)pushAll('📹 Gleich live','Der Stream '+gName(g.h)+' – '+gName(g.a)+' startet in wenigen Minuten.','soon')}else S.gid=ST.gid;
   $('cam').hidden=false;document.body.style.overflow='hidden';S.nocam=!!nocam;
   if(nocam){$('cv').hidden=true;$('camMsg').innerHTML=''}
   else if(!cam.stream&&!cam.url)startCam();else{attach($('cv'));$('cv').hidden=false;renderCamMsg()}
@@ -984,6 +986,27 @@ function topscorers(){
 function sharedReplays(){
   return S.shared.map(x=>({id:'s-'+x.key,key:x.key,shared:1,g:{h:x.home,a:x.away,lg:x.test?'Teststream':''},mode:(x.events||[]).some(e=>e.p>0)?'halves':'free',h:x.h,a:x.a,date:new Date(x.created_at).toLocaleDateString('de-CH'),dur:Math.max(30,x.duration||30),ev:x.events||[],src:typeof x.video=='string'&&/^https:\/\//.test(x.video)?x.video:null,test:x.test}));
 }
+/* Push */
+const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&!!CFG.vapid&&/^[A-Za-z0-9_-]{60,120}$/.test(CFG.vapid);
+const unb64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+async function pushState(){if(!pushOk())return'none';try{const r=await navigator.serviceWorker.ready;const s=await r.pushManager.getSubscription();return s?'on':Notification.permission=='denied'?'denied':'off'}catch(e){return'none'}}
+async function subscribePush(){
+  if(!pushOk()){toast(/iphone|ipad/i.test(navigator.userAgent)&&!isStandalone()?'Auf dem iPhone zuerst die Seite als App auf den Home-Bildschirm legen.':'Benachrichtigungen sind hier noch nicht möglich.');return}
+  try{
+    const perm=await Notification.requestPermission();if(perm!='granted'){toast('Benachrichtigungen wurden nicht erlaubt.');return}
+    const reg=await navigator.serviceWorker.ready;
+    const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:unb64(CFG.vapid)});
+    const j=sub.toJSON();const {error}=await sb.from('push_subs').upsert({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth});
+    toast(error?'Konnte nicht speichern. Ist das Datenbank-Update 3 ausgeführt?':'Benachrichtigungen sind an.');paintPush();
+  }catch(e){toast('Benachrichtigungen konnten nicht eingeschaltet werden.')}
+}
+async function unsubscribePush(){try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub){await sb.from('push_subs').delete().eq('endpoint',sub.endpoint);await sub.unsubscribe()}toast('Benachrichtigungen sind aus.')}catch(e){}paintPush()}
+async function paintPush(){const el=$('pushcard');if(!el)return;if(!pushOk()&&!(/iphone|ipad/i.test(navigator.userAgent)&&!isStandalone()&&CFG.vapid)){el.innerHTML='';return}const st=await pushState();
+  el.innerHTML=`<div class="card row" style="justify-content:space-between;gap:14px"><div><b>🔔 Benachrichtigungen</b><div class="small mut">${st=='on'?'Du bekommst eine Nachricht, wenn ein Stream startet und bei jedem Tor.':st=='denied'?'In den Einstellungen deines Handys für diese App erlauben.':'Bei Streamstart und bei jedem Tor eine Nachricht aufs Handy.'}</div></div>${st=='on'?'<button class="btn ghost sm" data-a="pushoff">Ausschalten</button>':st=='denied'?'':'<button class="btn red sm" data-a="pushon">Einschalten</button>'}</div>`}
+function pushAll(title,body,tag){
+  if(!ctrl()||!CFG.worker||!CFG.vapid||!ST)return;const g=gameOf(ST.gid);if(!g||g.test)return;
+  cfApi('/push/send','POST',{title,body,tag:tag||'grizzlys',url:location.origin+location.pathname+'#watch'}).catch(()=>{});
+}
 /* PWA */
 let installEvt=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});
@@ -1052,6 +1075,8 @@ function act(a,el){
    case'stopplay':{S.sim=null;const v=$('rv');if(v)v.pause();rReplay();return}
    case'seek':{const v=$('rv');if(v){v.hidden=false;v.currentTime=+d.t;v.play().catch(()=>{})}return}
   }
+  if(a=='pushon'){subscribePush();return}
+  if(a=='pushoff'){unsubscribePush();return}
   if(a=='install'){if(installEvt){installEvt.prompt();installEvt=null}else toast('Im Browser-Menü «Zum Startbildschirm hinzufügen» wählen.');return}
   if(a=='cal'){calModal(d.t);return}
   if(a=='copy'){try{navigator.clipboard.writeText(d.t);toast('Link kopiert.')}catch(e){toast(d.t)}return}
@@ -1079,7 +1104,7 @@ function act(a,el){
    case'ps':setRun(false);ST.per=3;addEv('info','Penaltyschiessen');break;
    case'psg':addEv('chance','Penalty verwandelt – '+nm(d.s),d.s);break;
    case'fin':setRun(false);addEv('info','Abpfiff '+ST.h+':'+ST.a+' · Interviews folgen');break;
-   case'goal':{d.s=='h'?ST.h++:ST.a++;const gs=isG(nm(d.s)),sc=gs&&S.sc?S.sc:'',n=gs?(sc?' – '+sc:S.nr?' – Nr. '+S.nr:''):'';addEv('goal','Tor '+nm(d.s)+n,d.s);if(sc)ST.ev[0].sc=sc;else if(gs&&S.nr)ST.ev[0].sc='#'+S.nr;ST.ban={t:'TOR '+ab(nm(d.s))+'!',s:(n?n.slice(3)+' · ':'')+ST.h+':'+ST.a,until:sSec()+5};S.nr='';S.sc='';break}
+   case'goal':{d.s=='h'?ST.h++:ST.a++;const gs=isG(nm(d.s)),sc=gs&&S.sc?S.sc:'',n=gs?(sc?' – '+sc:S.nr?' – Nr. '+S.nr:''):'';addEv('goal','Tor '+nm(d.s)+n,d.s);pushAll((isG(nm(d.s))?'⚽ TOR Grizzlys! ':'Tor '+nm(d.s)+' ')+ST.h+':'+ST.a,gName(g.h)+' – '+gName(g.a)+(n?' ·'+n.slice(2):''),'goal');if(sc)ST.ev[0].sc=sc;else if(gs&&S.nr)ST.ev[0].sc='#'+S.nr;ST.ban={t:'TOR '+ab(nm(d.s))+'!',s:(n?n.slice(3)+' · ':'')+ST.h+':'+ST.a,until:sSec()+5};S.nr='';S.sc='';break}
    case'undo':{const i=ST.ev.findIndex(e=>e.k=='goal');if(i>=0){const x=ST.ev.splice(i,1)[0];x.s=='h'?ST.h--:ST.a--;ST.ban=null;ST.rev++}break}
    case'pen':ST.pens.push({s:d.s,end:clock()+120});addEv('pen','2 Min. '+nm(d.s),d.s);break;
    case'chance':addEv('chance','Gute Chance ⭐');break;
@@ -1098,7 +1123,7 @@ setInterval(()=>{
   if(pub&&(!ST||['ended','setup'].includes(ST.phase)))unpublish();
   if(ST&&ctrl()&&iOwn()){
     sampleStats(false);
-    if((ST.phase=='adIn'||ST.phase=='adOut')&&adLeft()<=0){if(ST.phase=='adIn'){ST.ss=0;ST.ssAt=now();setPhase('live');if(!S.nocam)startRec();saveGame(false)}else{setPhase('ended');if(S.nocam)finishCut();else stopRec()}}
+    if((ST.phase=='adIn'||ST.phase=='adOut')&&adLeft()<=0){if(ST.phase=='adIn'){ST.ss=0;ST.ssAt=now();setPhase('live');{const g=gameOf(ST.gid);if(g)pushAll('🔴 Jetzt live','Grizzlys Live: '+gName(g.h)+' – '+gName(g.a),'live')}if(!S.nocam)startRec();saveGame(false)}else{setPhase('ended');if(S.nocam)finishCut();else stopRec()}}
     if(ST.phase=='live'&&ST.run&&ST.per<3){const free=ST.mode=='free',max=free?1800:ST.per==2?ST.len/4:ST.len;if(clock()>=max){setRun(false);ST.el=max;addEv('info',free?'Spielzeit abgelaufen (30 Min.) – Schlusspfiff':PER[ST.per]+' – Zeit abgelaufen');broadcast();renderCamBar()}}
     ST.pens=ST.pens.filter(p=>p.end>clock());
     if(now()-lastB>(room?2000:4000)){lastB=now();broadcast();if(ST.phase=='live'&&now()%60000<4000)saveGame(false)}
