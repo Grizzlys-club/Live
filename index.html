@@ -877,7 +877,7 @@ function loadLK(){if(window.LivekitClient)return Promise.resolve(window.LivekitC
 async function lkPublish(){
   const L=await loadLK(),tk=await cfApi('/lk/token','POST',{publish:true});
   const room=new L.Room({dynacast:true});await room.connect(tk.url,tk.token);
-  for(const tr of cam.stream.getTracks())await room.localParticipant.publishTrack(tr,tr.kind=='video'?{source:L.Track.Source.Camera,simulcast:true,videoCodec:'h264',degradationPreference:'maintain-resolution',videoEncoding:{maxBitrate:4000000,maxFramerate:30},videoSimulcastLayers:[L.VideoPresets.h360,L.VideoPresets.h720]}:{source:L.Track.Source.Microphone,audioPreset:L.AudioPresets.music});
+  for(const tr of cam.stream.getTracks())await room.localParticipant.publishTrack(tr,tr.kind=='video'?{source:L.Track.Source.Camera,simulcast:true,videoCodec:'h264',degradationPreference:'maintain-resolution',videoEncoding:{maxBitrate:2500000,maxFramerate:30},videoSimulcastLayers:[L.VideoPresets.h360,L.VideoPresets.h720]}:{source:L.Track.Source.Microphone,audioPreset:L.AudioPresets.music});
   pub.room=room;pub.busy=false;
   room.on(L.RoomEvent.Disconnected,()=>{if(pub&&pub.room===room){pub=null;toast('Video-Verbindung unterbrochen. Es wird neu verbunden …')}});
   await sb.from('live_state').upsert({id:'video',state:{on:true,lk:1,s:'lk-'+now().toString(36),t:[],gid:ST?ST.gid:'',sentAt:now()},updated_at:new Date().toISOString()});
