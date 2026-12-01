@@ -260,7 +260,7 @@ const H4='Herren 4. Liga Gr. 5',U18='Junioren U18C Gr. 5';
 const GAMES=[
  {id:'g1',d:'2026-12-06T09:00',h:'Zürich Oberland Pumas III',a:'Grizzlys Herren',lg:H4,v:'Tüfi, Adliswil'},
  {id:'g2',d:'2026-12-06T09:55',h:'Grizzlys U18',a:'Red Lions Frauenfeld II',lg:U18,v:'Berufsschule Widum, Wetzikon ZH',stream:1},
- {id:'g3',d:'2026-12-06T11:45',h:'Grizzlys Herren',a:'White Indians Inwil-Baar II',lg:H4,v:'Tüfi, Adliswil',stream:1},
+ {id:'g3',d:'2026-12-06T11:45',h:'Grizzlys Herren',a:'White Indians Inwil-Baar II',lg:H4,v:'Tüfi, Adliswil'},
  {id:'g4',d:'2026-12-06T11:45',h:'UHC Uster II',a:'Grizzlys U18',lg:U18,v:'Berufsschule Widum, Wetzikon ZH'},
  {id:'g5',d:'2027-01-10T09:55',h:'UHC R. Grabs-Werdenberg',a:'Grizzlys U18',lg:U18,v:'Dreifachturnhalle, Tägerwilen'},
  {id:'g6',d:'2027-01-10T11:45',h:'UHC Herisau',a:'Grizzlys U18',lg:U18,v:'Dreifachturnhalle, Tägerwilen'},
@@ -277,8 +277,8 @@ const RESULTS=[
 const KIDS=[['2026-12-05','Spieltag 4','Turnhalle Mettlen, Pfäffikon'],['2027-01-16','Spieltag 5','MZH Dorf, Bäretswil'],['2027-01-30','Spieltag 6','Sporthalle Hüssenbüel, Hinwil'],['2027-03-20','Spieltag 7','MZH Dorf, Bäretswil']];
 const SPONS=['GGA Maur','Fuhr Buser Partner PBK','BK Natursteine','Zürcher Kantonalbank','Mobiliar Uster','Bösch Holzbau'];
 /* Werbespots: 3 Sponsoren vor dem Spiel, 3 nach dem Spiel. Logo/Video in der Verwaltung hochladen, Dateiname mit dem Schlüssel beginnen (z.B. zkb.png, boesch.mp4). */
-const SPOTS={vor:[{k:'zkb',n:'Zürcher Kantonalbank',w:'zkb.ch',s:'Die nahe Bank'},{k:'mobiliar',n:'Mobiliar Uster',w:'mobiliar.ch/uster',s:'Generalagentur Uster'},{k:'gga',n:'GGA Maur',w:'gga.ch',s:'Internet, TV und Telefon aus Maur'}],
- nach:[{k:'boesch',n:'Bösch Holzbau',w:'boesch-holzbau.ch',s:'Zimmerei & Schreinerei in Fällanden'},{k:'bk',n:'BK Natursteine',w:'kuster-natursteine.ch',s:'Natursteinarbeiten'},{k:'fuhr',n:'Fuhr Buser Partner PBK',w:'bau-oek.ch',s:'Bauökonomie'}]};
+const SPOTS={vor:[{k:'zkb',n:'Zürcher Kantonalbank',w:'zkb.ch',s:'Die nahe Bank'},{k:'mobiliar',n:'Mobiliar Uster',w:'mobiliar.ch/uster',s:'Was immer kommt.'},{k:'gga',n:'GGA Maur',w:'gga.ch',s:'Internet, TV & Telefon aus Maur'}],
+ nach:[{k:'boesch',n:'Bösch Holzbau',w:'boesch-holzbau.ch',s:'Zimmerei & Schreinerei in Fällanden'},{k:'bk',n:'BK Natursteine',w:'kuster-natursteine.ch',s:'Natursteinarbeiten mit Leidenschaft'},{k:'fuhr',n:'Fuhr Buser Partner PBK',w:'bau-oek.ch',s:'Bauökonomie mit Weitblick'}]};
 const ABBR={'Red Lions Frauenfeld II':'RLF','White Indians Inwil-Baar II':'WII','Züri Süd III':'ZSÜ','Zürich Oberland Pumas III':'ZOP','UHC Uster II':'UST','UHC R. Grabs-Werdenberg':'GRW','UHC Herisau':'HER','Innebandy Zürich 11 II':'IBZ','Glattal Falcons III':'GLF','Floorball Chur United II':'CHU','UHC S-G Wetzikon':'WET','UHC Zimmerberg Hawks':'ZBH','UHC Tägerwilen':'TÄG','I. M. Davos-Klosters':'DAV','Jona-Uznach Flames II':'JUF','FB Riders DBR':'RID','Grasshopper Club Zürich II':'GCZ'};
 const isG=n=>/^(Grizzlys|Unihockey am Greifensee)/.test(String(n));
 const gName=n=>String(n).replace(/^Unihockey am Greifensee/,'Grizzlys');
@@ -291,6 +291,26 @@ function logoOf(n){if(!n)return null;if(LOGOS[n])return LOGOS[n];const sl=slugT(
 const crest=(n,s=56)=>{if(isG(n))return`<span class="crest g" style="--s:${s}px">${BEAR(s)}</span>`;const u=safeImg(logoOf(n));return u?`<span class="crest lgc" style="--s:${s}px"><img src="${esc(u)}" alt="" loading="lazy"></span>`:`<span class="crest" style="--s:${s}px">${esc(ab(n))}</span>`};
 const dDay=d=>new Date(d).toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'2-digit'});
 const dTime=d=>new Date(d).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'});
+/* Nachwuchs-Livestreams Sa. 05.12.2026 (BESJ-Runde Pfäffikon): jedes Team mindestens 1x, viele 2x */
+{const V='Sporthalle Mettlen, Pfäffikon ZH',K=[
+ ['09:32','Grizzlys U9 schwarz','emotion Weinfelden U9','U9 Quali'],
+ ['09:48','Grizzlys U9 orange','Grizzlys U9 weiss','U9 Quali · Derby'],
+ ['10:04','Grizzlys U9 schwarz','emotion Hinwil U9 schwarz','U9 Quali'],
+ ['10:35','Dream Team Bäretswil 1','Grizzlys U9 orange','U9 Quali'],
+ ['10:51','Grizzlys U9 weiss','emotion Hinwil U9 pink','U9 Quali'],
+ ['11:49','Grizzlys U11 orange','emotion Weinfelden U11','U11 Quali'],
+ ['12:21','Grizzlys U11 schwarz','emotion Weinfelden U11','U11 Quali'],
+ ['13:24','Grizzlys U11 orange','Floorball Pfäffikon 2','U11 Quali'],
+ ['13:56','Grizzlys U11 schwarz','Floorball Pfäffikon 2','U11 Quali'],
+ ['14:22','Grizzlys U13 weiss','Dream Team Bäretswil 32','U13 Liga A'],
+ ['14:40','Grizzlys U13 orange','Rümlang U13','U13 Liga B'],
+ ['15:16','Grizzlys U13 schwarz','Grizzlys U13 orange','U13 Liga B · Derby'],
+ ['15:34','Grizzlys U13 weiss','Dream Team Bäretswil 31','U13 Liga A'],
+ ['16:25','Grizzlys U13 schwarz','Rümlang U13','U13 Liga B'],
+ ['18:20','Grizzlys united','Grizzlys Oldies and Goldies','Open Liga B · Derby'],
+ ['19:47','Grizzlys united','F.R.O.G.s Thun','Open Liga B']];
+ K.forEach(([t,h,a,lg],i)=>GAMES.push({id:'k'+(i+1),d:'2026-12-05T'+t,h,a,lg:'Nachwuchs · '+lg,v:V,stream:1,mode:'free',kid:1}));
+ GAMES.sort((x,y)=>new Date(x.d)-new Date(y.d));}
 const modeOf=g=>g.mode||(/Herren|U18/.test(g.h+g.a)?'halves':'free');
 const PER=['1. Drittel','2. Drittel','Verlängerung','Penaltyschiessen'],PSH=['1.','2.','OT','PEN'];
 const AD=20;
@@ -756,8 +776,8 @@ function rMehr(){
 }
 function nextAll(n){
   const t0=new Date();t0.setHours(0,0,0,0);
-  const a=GAMES.filter(g=>new Date(g.d)>=t0).map(g=>({d:new Date(g.d),h:g.h,a:g.a,lg:g.lg,v:g.v,id:g.id,stream:g.stream}));
-  if(BESJ)for(const c of BESJ.comps)for(const g of c.games)if((isG(g.home)||isG(g.away))&&g.th==null){const d=new Date(String(g.t).replace(' ','T'));if(d>=t0)a.push({d,h:gName(g.home),a:gName(g.away),lg:'BESJ · '+c.name,v:VENUES[String(g.t).slice(0,10)]||''})}
+  const a=GAMES.filter(g=>!g.kid&&new Date(g.d)>=t0).map(g=>({d:new Date(g.d),h:g.h,a:g.a,lg:g.lg,v:g.v,id:g.id,stream:g.stream}));
+  if(BESJ)for(const c of BESJ.comps)for(const g of c.games)if((isG(g.home)||isG(g.away))&&g.th==null){const d=new Date(String(g.t).replace(' ','T'));if(d>=t0){const h=gName(g.home),aw=gName(g.away),k=GAMES.find(x=>x.kid&&+new Date(x.d)==+d&&x.h==h&&x.a==aw);a.push({d,h,a:aw,lg:'BESJ · '+c.name,v:VENUES[String(g.t).slice(0,10)]||'',id:k&&k.id,stream:k&&k.stream})}}
   a.sort((x,y)=>x.d-y.d);
   const seen2=new Set(),b=a.filter(g=>{const k=isG(g.h)?g.h:g.a;if(seen2.has(k))return false;seen2.add(k);return true});
   return b.slice(0,n).map(g=>`<div class="li"><div class="d">${esc(g.d.toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'2-digit'}))}<small>${esc(g.d.toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'}))} Uhr</small></div><div><div class="m">${isG(g.h)?'<b>'+esc(g.h)+'</b>':esc(g.h)} – ${isG(g.a)?'<b>'+esc(g.a)+'</b>':esc(g.a)}</div><div class="x">${esc(g.lg)}${g.v?' · '+esc(g.v):''}</div></div>${g.stream?`<button class="btn sm" data-a="watch" data-g="${esc(g.id)}">📺</button>`:'<span></span>'}</div>`).join('')||'<div class="li mut">Keine Spiele geplant.</div>';
