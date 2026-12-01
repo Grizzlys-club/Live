@@ -288,7 +288,7 @@ const slugT=n=>String(n||'').toLowerCase().replace(/ä/g,'a').replace(/ö/g,'o')
 function logoOf(n){if(!n)return null;if(LOGOS[n])return LOGOS[n];const sl=slugT(n);if(LOGOS['#'+sl])return LOGOS['#'+sl];
   let best=null,bl=0;for(const k in LOGOS){if(k[0]!='#')continue;const ks=k.slice(1);if(sl.startsWith(ks)&&ks.length>bl){best=LOGOS[k];bl=ks.length}}
   if(best)return best;const bs=(BESJ&&BESJ.comps||[]).flatMap(c=>c.table&&c.table.rows||[]).find(r=>r.team==n&&r.logo);return bs?bs.logo:null}
-const crest=(n,s=56)=>{if(isG(n))return`<span class="crest g" style="--s:${s}px">${BEAR(s)}</span>`;const u=safeImg(logoOf(n));return u?`<span class="crest lgc" style="--s:${s}px"><img src="${esc(u)}" alt="" loading="lazy"></span>`:`<span class="crest" style="--s:${s}px">${esc(ab(n))}</span>`};
+const crest=(n,s=56)=>{if(isG(n))return`<span class="crest g" style="--s:${s}px">${BEAR(s)}</span>`;const u=safeImg(logoOf(n));return u?`<span class="crest lgc" style="--s:${s}px"><img src="${esc(u)}" alt="" decoding="async"></span>`:`<span class="crest" style="--s:${s}px">${esc(ab(n))}</span>`};
 const dDay=d=>new Date(d).toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'2-digit'});
 const dTime=d=>new Date(d).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'});
 /* Nachwuchs-Livestreams Sa. 05.12.2026 (BESJ-Runde Pfäffikon): jedes Team mindestens 1x, viele 2x */
@@ -881,10 +881,23 @@ function rWatch(){
   attach($('wv'));lastRev=-1;paintWatch();paintChat();paintConn();
 }
 let lastRev=-1;
+/* Nur Geändertes neu zeichnen: Bilder (Logos) werden nicht jede Sekunde neu geladen und flackern nicht */
+function morphNode(a,b){
+  if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName){a.replaceWith(b);return}
+  if(a.nodeType===3||a.nodeType===8){if(a.nodeValue!==b.nodeValue)a.nodeValue=b.nodeValue;return}
+  if(a.nodeType!==1)return;
+  for(const at of [...b.attributes])if(a.getAttribute(at.name)!==at.value)a.setAttribute(at.name,at.value);
+  for(const at of [...a.attributes])if(!b.hasAttribute(at.name))a.removeAttribute(at.name);
+  if(a.nodeName=='VIDEO')return;
+  const ac=[...a.childNodes],bc=[...b.childNodes];
+  for(let i=0;i<Math.max(ac.length,bc.length);i++){if(!ac[i])a.appendChild(bc[i]);else if(!bc[i])ac[i].remove();else morphNode(ac[i],bc[i])}
+}
+function morph(el,html){if(!el)return;if(el._mh===html)return;el._mh=html;if(!el.firstChild){el.innerHTML=html;return}const t=document.createElement('template');t.innerHTML=html;
+  const ac=[...el.childNodes],bc=[...t.content.childNodes];for(let i=0;i<Math.max(ac.length,bc.length);i++){if(!ac[i])el.appendChild(bc[i]);else if(!bc[i])ac[i].remove();else morphNode(ac[i],bc[i])}}
 function paintWatch(){
   const g=gameOf(S.gid),o=$('wov');if(!o||!g)return;
-  if(ST&&ST.gid==g.id&&(ST.phase=='adIn'||ST.phase=='adOut')){const k=ST.phase+ST.adAt;if(o.dataset.adk!==k){o.innerHTML=adHTML(g,ST.phase);o.dataset.adk=k}adTick(o)}
-  else{delete o.dataset.adk;o.innerHTML=overlay(g)}
+  if(ST&&ST.gid==g.id&&(ST.phase=='adIn'||ST.phase=='adOut')){const k=ST.phase+ST.adAt;if(o.dataset.adk!==k){o.innerHTML=adHTML(g,ST.phase);o.dataset.adk=k;o._mh=''}adTick(o)}
+  else{if(o.dataset.adk){delete o.dataset.adk;o.innerHTML='';o._mh=''}morph(o,overlay(g))}
   const v=$('wv');if(v)v.hidden=!(ST&&ST.gid==g.id&&ST.phase=='live'&&(cam.stream||cam.url||remote.ms));
   if(ST&&ST.phase=='ended'&&$('gcards')&&!$('gcards').dataset.e){$('gcards').dataset.e='1';if(ST.key)loadVotes(ST.key);paintGameCards()}
   const rev=ST&&ST.gid==g.id?ST.ev.length+'-'+(ST.rev||0):'x';
@@ -934,7 +947,7 @@ function paintCam(){
   const g=gameOf(ST.gid),p=ST.phase;
   const st=p=='setup'?'<span>Vorschau · noch nicht live</span>':p=='adIn'||p=='adOut'?`<span class="lv">Zuschauer sehen Werbung · ${Math.ceil(adLeft())}</span>`:p=='live'?`<span class="lv">● LIVE ${mmss(sSec())}</span>${room||sb?`<span>👁 ${S.peers||1}</span>`:''}`:'<span>Beendet</span>';
   const tb=g&&g.test?'<span style="background:#f0b43c;color:#111">TEST</span>':'';
-  $('camOv').innerHTML=(p=='live'?sbHTML(g):`<div class="sb"><div>${esc(ab(g.h))}</div><div class="s">${ST.h} : ${ST.a}</div><div>${esc(ab(g.a))}</div></div>`)+`<div class="camtop">${tb}${st}${p!='ended'?'<button class="btn sm" style="background:#000b" data-a="sheet" aria-label="Mehr">⋯</button>':''}</div>`;
+  morph($('camOv'),(p=='live'?sbHTML(g):`<div class="sb"><div>${esc(ab(g.h))}</div><div class="s">${ST.h} : ${ST.a}</div><div>${esc(ab(g.a))}</div></div>`)+`<div class="camtop">${tb}${st}${p!='ended'?'<button class="btn sm" style="background:#000b" data-a="sheet" aria-label="Mehr">⋯</button>':''}</div>`);
 }
 function renderCamBar(){
   if(!ST)return;const g=gameOf(ST.gid),p=ST.phase,H=esc(ab(g.h)),A=esc(ab(g.a)),free=ST.mode=='free';
@@ -1323,7 +1336,7 @@ setInterval(()=>{
   paintCam();
   const v=view();
   if(v=='watch')paintWatch();
-  if(v=='live'){document.querySelectorAll('[data-cd]').forEach(el=>{const g=gameOf(el.dataset.cd);if(g)el.innerHTML=cdHTML(g)});const hs=$('hs');if(hs&&ST){hs.firstChild.nodeValue=ST.h+':'+ST.a;$('hc').textContent=clockLabel()}}
+  if(v=='live'){document.querySelectorAll('[data-cd]').forEach(el=>{const g=gameOf(el.dataset.cd);if(g)morph(el,cdHTML(g))});const hs=$('hs');if(hs&&ST){hs.firstChild.nodeValue=ST.h+':'+ST.a;$('hc').textContent=clockLabel()}}
   if(v=='replay'&&S.sim)tickSim(.25);
   if(ctrl()&&$('cam').hidden){const b=document.querySelector('[data-start]');if(b&&+b.dataset.start<=now())rerender()}
 },250);
