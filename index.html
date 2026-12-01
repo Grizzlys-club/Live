@@ -29,7 +29,7 @@ header{position:sticky;top:0;z-index:30;background:#161616e6;backdrop-filter:sat
 nav.top{display:flex;gap:2px}
 nav a{text-decoration:none;padding:10px 14px;border-radius:999px;font-weight:600;color:#c7c7cc;font-size:15px}
 nav a.on{background:#fff;color:#000}
-.me{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut)}
+.me{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut)}.me .pill.live::before{display:none}
 .ava{width:30px;height:30px;border-radius:50%;background:var(--s2);display:grid;place-items:center;font-weight:700;color:#fff;font-size:13px}
 nav.tab{display:none}
 @media(max-width:720px){nav.top,.me span{display:none}nav.tab{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:#0b0b0cf0;backdrop-filter:blur(14px);border-top:1px solid #ffffff14;padding:6px 8px calc(6px + var(--sb));justify-content:space-around}
@@ -298,6 +298,7 @@ async function onSession(session){
   let codeOk=false;try{codeOk=localStorage.getItem('gl_admin_'+u.id)==='1'}catch(e){}
   S.admin=isAdm&&codeOk;S.adminPending=isAdm&&!codeOk;
   sbJoin();
+  if(S.adminPending)setTimeout(askCode,300);
   if(view()=='login'||location.hash=='#login')go('live');else rerender();
 }
 async function sbJoin(){
@@ -312,6 +313,14 @@ async function sbJoin(){
   try{const {data}=await sb.from('chat').select('id,game_id,user_id,name,msg,created_at').order('id',{ascending:false}).limit(60);(data||[]).reverse().forEach(addChat)}catch(e){}
 }
 function addChat(r){const id='db'+r.id;if(seen.has(id))return;seen.add(id);chat.push({nick:String(r.name||'Fan').slice(0,40),t:String(r.msg||'').slice(0,200),me:r.user_id===sbUid,g:r.game_id});if(chat.length>80)chat.shift();paintChat()}
+function askCode(){
+  $('modal').hidden=false;
+  $('modal').innerHTML=`<form class="card" id="acf"><h2 class="w">Admin bestätigen</h2><p class="mut" style="margin:0">Dein Konto ist Admin. Gib auf diesem Gerät einmal den Admin-Code ein.</p>
+   <label>Admin-Code<input id="acc" inputmode="numeric" autocomplete="one-time-code" required></label><p id="acerr" class="small" style="color:#ff8a3d;margin:0" hidden>Der Code stimmt nicht.</p>
+   <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-a="modalx">Später</button><button class="btn red">Bestätigen</button></div></form>`;
+  $('acf').onsubmit=async e=>{e.preventDefault();if((await sha(S.email+':'+$('acc').value.trim()))!==ADMIN_KEY){$('acerr').hidden=false;return}
+    try{localStorage.setItem('gl_admin_'+sbUid,'1')}catch(x){}S.admin=true;S.adminPending=false;$('modal').hidden=true;rerender()};
+}
 function sbPush(){
   const go_=async()=>{sbLast=now();sbTimer=null;try{const {error}=await sb.from('live_state').upsert({id:'current',state:snapshot(),updated_at:new Date().toISOString()});if(error)console.warn(error.message)}catch(e){}};
   if(sbTimer)return;const wait=Math.max(0,400-(now()-sbLast));sbTimer=setTimeout(go_,wait);
@@ -360,7 +369,7 @@ function rerender(){
   const on=k=>v==k||(k=='live'&&v=='watch')||(k=='replays'&&v=='replay');
   $('nav').innerHTML=S.name?items.map(([k,n])=>`<a href="#${k}" class="${on(k)?'on':''}">${n}</a>`).join(''):'';
   $('tabs').innerHTML=S.name?items.map(([k,n])=>`<a href="#${k}" class="${on(k)?'on':''}">${ICONS[k]}${n}</a>`).join(''):'';
-  $('me').innerHTML=S.name?`<span>${esc(S.name)}${S.admin?' · Admin':''}</span><span class="ava" aria-hidden="true">${esc(S.name[0]||'F').toUpperCase()}</span>${S.local||sb?'<button class="btn ghost sm" data-a="logout">Abmelden</button>':''}`:'';
+  $('me').innerHTML=S.name?`${S.admin?'<b class="pill live" style="background:var(--red)">Admin</b>':''}<span>${esc(S.name)}</span><span class="ava" aria-hidden="true">${esc(S.name[0]||'F').toUpperCase()}</span>${S.local||sb?'<button class="btn ghost sm" data-a="logout">Abmelden</button>':''}`:'';
   ({login:rLogin,live:rHome,watch:rWatch,spielplan:rPlan,replays:rReplays,replay:rReplay})[v]();
 }
 
