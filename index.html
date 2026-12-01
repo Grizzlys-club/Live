@@ -8,7 +8,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" href="logo.png">
-<link rel="apple-touch-icon" href="logo.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Grizzlys Live">
 <style>
 /* VOICE: Club-TV der Grizzlys, gebaut wie von einer Agentur – kräftig, klar, präzise.
    IDEA: Die Matchkarte als TV-Grafik: riesige Teamnamen, Uhr, Live-Bauchbinde im Grizzlys-Orange.
@@ -23,7 +28,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-u
 h1,h2,h3{margin:0;line-height:1.02}
 h1{font-size:clamp(34px,5.4vw,56px);text-wrap:balance}h2{font-size:clamp(22px,2.6vw,28px)}h3{font-size:18px;font-weight:700}
 a{color:inherit}
-header{position:sticky;top:0;z-index:30;background:#161616e6;backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid #ffffff10;padding:calc(10px + var(--st)) max(4vw,16px) 10px;display:flex;align-items:center;gap:16px}
+header{flex-wrap:wrap;position:sticky;top:0;z-index:30;background:#161616e6;backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid #ffffff10;padding:calc(10px + var(--st)) max(4vw,16px) 10px;display:flex;align-items:center;gap:16px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:auto;font-size:19px}
 .brand em{font-style:normal;color:var(--red)}
 nav.top{display:flex;gap:2px}
@@ -33,7 +38,7 @@ nav a.on{background:#fff;color:#000}
 .ava{width:30px;height:30px;border-radius:50%;background:var(--s2);display:grid;place-items:center;font-weight:700;color:#fff;font-size:13px}
 nav.tab{display:none}
 @media(max-width:720px){nav.top,.me span{display:none}nav.tab{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:#0b0b0cf0;backdrop-filter:blur(14px);border-top:1px solid #ffffff14;padding:6px 8px calc(6px + var(--sb));justify-content:space-around}
- nav.tab a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;padding:6px 14px;border-radius:12px;min-width:72px}nav.tab a.on{background:transparent;color:var(--red)}nav.tab svg{width:22px;height:22px}main{padding-bottom:96px!important}}
+ nav.tab a{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;padding:6px 2px;border-radius:12px;flex:1;min-width:0}nav.tab a.on{background:transparent;color:var(--red)}nav.tab svg{width:22px;height:22px}main{padding-bottom:96px!important}}
 main{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,36px) max(4vw,16px) 56px}
 button,input,select{font:inherit;color:inherit}
 .btn{min-height:46px;padding:11px 20px;border-radius:999px;border:0;background:var(--s2);color:#fff;font-weight:700;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;transition:transform .12s,background .15s}
@@ -44,7 +49,8 @@ button,input,select{font:inherit;color:inherit}
 input,select{min-height:48px;padding:10px 14px;border-radius:12px;border:1.5px solid var(--hl);background:var(--s1);width:100%;font-size:16px}
 .card{background:var(--s1);border-radius:20px;padding:20px;border:1px solid #ffffff0a}
 .mut{color:var(--mut)}.small{font-size:14px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.sec{margin-top:clamp(36px,5vw,56px)}.sech{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-bottom:16px}
+.sec{margin-top:clamp(36px,5vw,56px)}.sech{display:flex;justify-content:space-between;align-items:end;gap:10px 12px;margin-bottom:16px;flex-wrap:wrap}
+@media(max-width:720px){header{flex-wrap:nowrap;gap:10px}.brand{font-size:17px}.me .btn{font-size:0;padding:6px 12px;min-height:36px}.me .btn::after{content:'↩';font-size:16px}.me .ava{display:none}}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:#ffffff12;font-size:13px;font-weight:600;white-space:nowrap}
 .pill.live{background:var(--red);color:#fff}.pill.live::before{content:"";width:7px;height:7px;border-radius:50%;background:#fff;animation:pulse 1.2s infinite}
 @keyframes pulse{50%{opacity:.25}}
@@ -159,6 +165,8 @@ input,select{min-height:48px;padding:10px 14px;border-radius:12px;border:1.5px s
 .spons{display:flex;flex-wrap:wrap;gap:10px}.spons span{padding:10px 16px;border-radius:999px;background:var(--s1);font-weight:600;color:#d8d8dc;font-size:14px}
 .tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}.tbl th{font-size:12px;color:var(--mut);font-weight:600;padding:8px 6px;text-align:right}.tbl td{padding:9px 6px;text-align:right;border-top:1px solid #ffffff0d;white-space:nowrap}.tbl tr.gr td{background:#ff66001a}.tbl tr.gr td:first-child{box-shadow:inset 3px 0 0 var(--red)}
 .gb{font-weight:700;color:#fff}
+.scroll{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.scroll::-webkit-scrollbar{display:none}
+.hero>.pill{justify-self:start}.hero .tbl td{white-space:normal}.mtop .mut{display:none}
 .games{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
 </style>
 </head>
@@ -239,16 +247,34 @@ function nextStream(){return GAMES.filter(g=>g.stream&&new Date(g.d)-now()>-3*36
 /* ---------- Echtzeit (claude room) ---------- */
 function snapshot(){return{...ST,el:clock(),ss:sSec(),ad:adLeft(),ban:ST.ban?{...ST.ban,left:ST.ban.until-sSec()}:null,ev:ST.ev.slice(0,28),sentAt:now()}}
 function broadcast(){if(!ctrl()||!ST)return;if(room)room.emit('state',snapshot()).catch(()=>{});else if(sb)sbPush()}
+let actx=null;
+function unlockAudio(){try{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();if(actx.state=='suspended')actx.resume()}catch(e){}}
+document.addEventListener('pointerdown',()=>{if(S.fx)unlockAudio()},{once:true});
+function goalFx(){
+  if(!S.fx)return;
+  try{navigator.vibrate&&navigator.vibrate([180,80,180,80,400])}catch(e){}
+  try{if(!actx)return;const t=actx.currentTime;[[523,0],[659,.12],[784,.24],[1046,.36]].forEach(([f,o])=>{const os=actx.createOscillator(),g=actx.createGain();os.type='triangle';os.frequency.value=f;g.gain.setValueAtTime(.0001,t+o);g.gain.exponentialRampToValueAtTime(.25,t+o+.02);g.gain.exponentialRampToValueAtTime(.0001,t+o+.35);os.connect(g).connect(actx.destination);os.start(t+o);os.stop(t+o+.4)})}catch(e){}
+}
+function icsFor(g){
+  const st=new Date(g.d),en=new Date(st.getTime()+90*60e3),f=x=>x.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+  const url=location.origin+location.pathname+'#watch-'+g.id,esc2=t=>String(t).replace(/[\\,;]/g,m=>'\\'+m);
+  const txt=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Grizzlys Live//DE','BEGIN:VEVENT','UID:'+g.id+'@grizzlys-live','DTSTAMP:'+f(new Date()),'DTSTART:'+f(st),'DTEND:'+f(en),
+    'SUMMARY:'+esc2('📺 Grizzlys Live: '+g.h+' – '+g.a),'LOCATION:'+esc2(g.v||''),'DESCRIPTION:'+esc2('Livestream: '+url),'URL:'+url,
+    'BEGIN:VALARM','TRIGGER:-PT10M','ACTION:DISPLAY','DESCRIPTION:Gleich live','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/calendar'}));a.download='grizzlys-'+g.id+'.ics';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+}
+try{S.fx=localStorage.getItem('gl_fx')!=='0'}catch(e){S.fx=true}
 function applyState(d,force){
   if(!d||typeof d!='object'||(ctrl()&&!force))return;
   if(d.reset){ST=null;rerender();return}
-  const t=now(),prev=ST&&ST.phase,lag=Math.min(3600,Math.max(0,(t-(+d.sentAt||t))/1000));
+  const pg=ST?ST.h+ST.a:null,t=now(),prev=ST&&ST.phase,lag=Math.min(3600,Math.max(0,(t-(+d.sentAt||t))/1000));
   ST={...d,at:t,ssAt:t,adAt:t,ev:Array.isArray(d.ev)?d.ev:[],pens:Array.isArray(d.pens)?d.pens:[]};
   if(ST.run)ST.el=(+ST.el||0)+lag*(ST.fast?20:1);
   if(ST.phase=='live')ST.ss=(+ST.ss||0)+lag;
   ST.ad=Math.max(0,(+ST.ad||0)-lag);
   if(d.ban)ST.ban={t:d.ban.t,s:d.ban.s,until:sSec()+(+d.ban.left||0)-lag};
   if(ST.phase=='ended'&&ST.saved&&!S.replays.some(r=>r.key==ST.gid+ST.ss))addReplay(null);
+  if(pg!=null&&ST.h+ST.a>pg&&ST.phase=='live')goalFx();
   if(prev!==ST.phase)rerender();
 }
 async function initClaude(){
@@ -259,7 +285,7 @@ async function initClaude(){
     try{S.admin=!!(await userCap.canEdit())}catch(e){}
     try{const me=await userCap.me();S.name=(me&&me.name)||S.name||'Fan';S.myId=me&&me.id}catch(e){}
     if(!S.name)S.name='Fan';
-    if(view()=='login')go('live');else rerender();
+    if(view()=='login')afterLogin();else rerender();
   }
   if(!room)return;
   room.on('state',m=>{if(!m.sameTab)applyState(m.data)});
@@ -303,7 +329,7 @@ async function onSession(session){
   S.admin=isAdm&&codeOk;S.adminPending=isAdm&&!codeOk;
   sbJoin();
   if(S.adminPending)setTimeout(askCode,300);
-  if(view()=='login'||location.hash=='#login')go('live');else rerender();
+  if(view()=='login'||location.hash=='#login')afterLogin();else rerender();
 }
 async function sbJoin(){
   if(sbChan)return;
@@ -388,18 +414,19 @@ function rLoginSB(){
 
 
 /* ---------- Routing ---------- */
-const VIEWS=['live','watch','spielplan','replays','replay'];
+const VIEWS=['live','watch','spielplan','teams','replays','replay','mehr'];
 window.addEventListener('hashchange',()=>{rerender();scrollTo(0,0)});
-function view(){const h=location.hash.slice(1);return!S.name?'login':VIEWS.includes(h)?h:'live'}
+function view(){const h=location.hash.slice(1);if(!S.name){if(h&&h!='login')S.after=h;return'login'}if(h.startsWith('watch-')){S.gid=h.slice(6);return'watch'}return VIEWS.includes(h)?h:'live'}
+function afterLogin(){const a=S.after;S.after=null;go(a||'live')}
 function go(h){if(location.hash=='#'+h)rerender();else location.hash=h}
-const ICONS={live:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="13" rx="3"/><path d="M10 9l5 2.5-5 2.5z" fill="currentColor"/></svg>',spielplan:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',replays:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/><path d="M11 9l4 3-4 3z" fill="currentColor"/></svg>'};
+const ICONS={teams:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9.5" r="2.4"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 20c0-2.4 1.3-4.4 4-4.4s3 1.6 3 4.4"/></svg>',mehr:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>',live:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="13" rx="3"/><path d="M10 9l5 2.5-5 2.5z" fill="currentColor"/></svg>',spielplan:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',replays:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/><path d="M11 9l4 3-4 3z" fill="currentColor"/></svg>'};
 function rerender(){
-  const v=view(),items=[['live','Live'],['spielplan','Spielplan'],['replays','Highlights']];
+  const v=view(),items=[['live','Live'],['spielplan','Spielplan'],['teams','Teams'],['replays','Highlights'],['mehr','Verein']];
   const on=k=>v==k||(k=='live'&&v=='watch')||(k=='replays'&&v=='replay');
   $('nav').innerHTML=S.name?items.map(([k,n])=>`<a href="#${k}" class="${on(k)?'on':''}">${n}</a>`).join(''):'';
   $('tabs').innerHTML=S.name?items.map(([k,n])=>`<a href="#${k}" class="${on(k)?'on':''}">${ICONS[k]}${n}</a>`).join(''):'';
   $('me').innerHTML=S.name?`${S.admin?'<b class="pill live" style="background:var(--red)">Admin</b>':''}<span>${esc(S.name)}</span><span class="ava" aria-hidden="true">${esc(S.name[0]||'F').toUpperCase()}</span>${S.local||sb?'<button class="btn ghost sm" data-a="logout">Abmelden</button>':''}`:'';
-  ({login:rLogin,live:rHome,watch:rWatch,spielplan:rPlan,replays:rReplays,replay:rReplay})[v]();
+  ({login:rLogin,live:rHome,watch:rWatch,spielplan:rPlan,teams:rTeams,mehr:rMehr,replays:rReplays,replay:rReplay})[v]();
 }
 
 /* ---------- Login ---------- */
@@ -423,7 +450,7 @@ function rLogin(){
   $('lf').onsubmit=async e=>{e.preventDefault();
     const isAdminMail=(await sha(mail()))===ADMIN_MAIL;
     if(isAdminMail){const ok=(await sha(mail()+':'+$('lc').value.trim()))===ADMIN_KEY;if(!ok){$('lerr').hidden=false;$('lerr').textContent='Admin-Code stimmt nicht.';return}S.admin=true}else S.admin=false;
-    S.name=$('ln').value.trim()||'Fan';go('live')};
+    S.name=$('ln').value.trim()||'Fan';afterLogin()};
 }
 
 /* ---------- Start ---------- */
@@ -440,6 +467,7 @@ function rHome(){
     <div class="team r w">${crest(g.a,clampS())}<span>${esc(g.a)}</span></div></div>
    <div class="hfoot"><div>${live?`<div class="mut small">Jetzt live – ${S.peers||1} schauen zu</div>`:`<div class="cd" data-cd="${esc(g.id)}">${cdHTML(g)}</div><div class="mut small" style="margin-top:6px">bis Anpfiff · Stream ab 5 Minuten vorher · 📍 ${esc(g.v||'')}</div>`}</div>
     <div class="row"><button class="btn ${live?'red':'white'}" data-a="watch" data-g="${esc(g.id)}">${live?'▶ Jetzt schauen':'Zur Stream-Seite'}</button>${ctrl()?liveBtn(g,'ghost'):''}</div></div></section>
+  <section class="sec"><div class="sech"><h2 class="w">Nächste Spiele</h2><span class="small mut" style="flex-basis:100%;order:3;margin-top:-6px">Das nächste Spiel jedes Teams</span><a href="#spielplan" class="btn ghost sm">Alle</a></div><div class="list">${nextAll(8)}</div></section>
   <section class="sec"><div class="sech"><h2 class="w">Livestreams</h2>${ctrl()?'<div class="row"><button class="btn ghost sm" data-a="teststream">🧪 Teststream</button><button class="btn ghost sm" data-a="custom">＋ Eigenes Spiel streamen</button></div>':''}</div>
    <div class="rail">${streams.map(x=>`<div class="scard"><div class="row" style="justify-content:space-between"><span class="small mut">${x.test?'Immer verfügbar':esc(dDay(x.d))+' · '+esc(dTime(x.d))}</span>${isLive(x)?'<span class="pill live">LIVE</span>':x.test?'<span class="pill" style="background:#f0b43c;color:#111">TEST</span>':'<span class="pill">📺 HD</span>'}</div>
     <div class="t">${crest(x.h,36)}<span>${esc(x.h)}</span></div><div class="t">${crest(x.a,36)}<span>${esc(x.a)}</span></div>
@@ -488,6 +516,7 @@ const VENUES={'2026-09-12':'Sportanlage Hüssenbüel, Hinwil','2026-10-31':'Kusp
 async function loadBesj(){
   try{const r=await fetch('data/besj.json',{cache:'no-cache'});if(!r.ok)throw 0;const j=await r.json();if(!j||!Array.isArray(j.comps))throw 0;BESJ=j;besjState='ok'}catch(e){besjState='err'}
   if(view()=='spielplan'&&S.tab=='kids')rPlan();
+  if(view()=='live'&&$('cam').hidden)rHome();
 }
 const safeImg=u=>typeof u=='string'&&(/^logos\/[\w.-]+$/.test(u)||/^https:\/\/besjliga\.ch\/vereinslogos\/[\w.-]+$/.test(u))?u:null;
 function kcrest(name,logo,s=30){if(isG(name))return`<span class="crest g" style="--s:${s}px">${BEAR(s)}</span>`;const u=safeImg(logo);return u?`<img class="lg" src="${esc(u)}" width="${s}" height="${s}" alt="" style="background:#fff;object-fit:contain;padding:2px">`:`<span class="crest" style="--s:${s}px">${esc(String(name).slice(0,2).toUpperCase())}</span>`}
@@ -537,6 +566,102 @@ function liveBtn(g,cls){
   return`<button class="btn ${cls}" data-a="golive" data-g="${esc(g.id)}">📹 Livestream starten</button>`;
 }
 function toast(t){let el=$('toast');if(!el){el=document.createElement('div');el.id='toast';el.style.cssText='position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:80;background:#fff;color:#111;padding:12px 18px;border-radius:14px;font-weight:600;box-shadow:0 10px 30px #0008;max-width:min(92vw,460px);text-align:center';document.body.appendChild(el)}el.textContent=t;el.hidden=false;clearTimeout(el._t);el._t=setTimeout(()=>el.hidden=true,3500)}
+
+/* ---------- Club-Inhalte (Quelle: grizzlys.club, Stand 01.12.2026) ---------- */
+const CLUB='https://www.grizzlys.club';
+const TEAMS=[
+ {grp:'Kinder',n:'U9 Fällandä',j:'2018–2020',st:'Warteliste',c:'Adina M.',m:'adina',tr:[['Fr','17:00–18:30','Sporthalle Lätten (oben), Fällanden']],lg:'BESJ-Liga · U9',stufe:'U9',u:'u9-faellandae'},
+ {grp:'Kinder',n:'U9 Schwerzi',j:'2018–2020',st:'Warteliste',c:'Raphael M.',m:'raphael',tr:[['Fr','17:00–18:30','Turnhalle Schwerzenbach']],lg:'BESJ-Liga · U9',stufe:'U9',u:'u9-schwerzi'},
+ {grp:'Kinder',n:'U9 Volki',j:'2018–2020',st:'Probetraining möglich',c:'Siro M.',m:'siro',tr:[['Fr','17:00–18:30','Turnhalle In der Höh, Volketswil']],lg:'BESJ-Liga · U9',stufe:'U9',u:'u9-volki'},
+ {grp:'Kinder',n:'U11 Fällandä',j:'2016–2017',st:'Fast voll',c:'Theo R.',m:'theo',tr:[['Fr','17:00–18:30','Sporthalle Lätten (unten), Fällanden']],lg:'BESJ-Liga · U11',stufe:'U11',u:'u11-faellandae'},
+ {grp:'Kinder',n:'U11 Schwerzi',j:'2016–2017',st:'Probetraining möglich',c:'Levin N.',m:'levin',tr:[['Fr','17:00–18:30','Sporthalle Schwerzenbach']],lg:'BESJ-Liga · U11',stufe:'U11',u:'u11-schwerzi'},
+ {grp:'Kinder',n:'U13 Fällandä',j:'2014–2015',st:'Probetraining möglich',c:'Siloah G.',m:'siloah',tr:[['Fr','18:30–20:00','Sporthalle Schwerzenbach oder Sporthalle Lätten (oben), Fällanden'],['Mi','18:00–19:30','Förder-Training, Sporthalle Lätten (oben), Fällanden']],lg:'BESJ-Liga · U13',stufe:'U13',u:'u13-faellandae'},
+ {grp:'Kinder',n:'U13 Schwerzi',j:'2014–2015',st:'Fast voll',c:'Nico M.',m:'nico',tr:[['Fr','18:30–20:00','Sporthalle oder Turnhalle Schwerzenbach, oder Sporthalle Lätten, Fällanden'],['Mi','18:00–19:30','Förder-Training, Sporthalle Lätten (oben), Fällanden']],lg:'BESJ-Liga · U13',stufe:'U13',u:'u13-schwerzi'},
+ {grp:'Jugendliche',n:'U16 Fällandä',j:'2011–2013',st:'Probetraining möglich',c:'Jana M.',m:'jana',tr:[['Fr','18:30–20:00','Sporthalle Lätten, Fällanden, oder Sporthalle Schwerzenbach'],['Mi','18:00–19:30','Förder-Training, Sporthalle Lätten, Fällanden']],lg:'BESJ-Liga · U16',stufe:'U16',u:'u16-faellandae'},
+ {grp:'Jugendliche',n:'U16 Schwerzi',j:'2011–2013',st:'Fast voll',c:'Elia M.',m:'elia',tr:[['Fr','18:30–20:00','Sporthalle Lätten, Fällanden, oder Sporthalle Schwerzenbach'],['Mi','18:00–19:30','Förder-Training, Sporthalle Lätten, Fällanden']],lg:'BESJ-Liga · U16',stufe:'U16',u:'u16-schwerzi'},
+ {grp:'Jugendliche',n:'Grossfeld-Training Juniorinnen',j:'2010–2016',st:'Einstieg möglich',c:'Leonel M.',m:'leonel',tr:[],lg:'Training für Mädchen · gratis',u:''},
+ {grp:'Jugendliche',n:'U18',j:'2009–2012',st:'Probetraining möglich',c:'Louis R.',m:'louis',tr:[['Mo','19:15–21:00','Turnhalle In der Höh, Volketswil'],['Mi','19:30–21:00','Sporthalle Lätten (unten), Fällanden'],['Fr','20:00–22:00','KUSPO Gries, Volketswil']],lg:'Junioren U18C Gr. 5',plan:'u18',u:'u18'},
+ {grp:'Erwachsene',n:'Herren',j:'ab 2008',st:'Probetraining möglich',c:'Raphael M.',m:'raphael',tr:[['Mo','19:15–21:00','Turnhalle In der Höh, Volketswil'],['Mi','19:30–21:00','Sporthalle Lätten (unten), Fällanden'],['Fr','20:00–22:00','KUSPO Gries oder Turnhalle Lindenbüel, Volketswil']],lg:'Herren 4. Liga Gr. 5 · Grossfeld',plan:'herren',u:'herren'},
+ {grp:'Erwachsene',n:'Open (Plausch)',j:'ab 2010',st:'Einstieg jederzeit',c:'',m:'',tr:[['Mi','19:30–21:00','Sporthalle Lätten (oben), Fällanden']],lg:'BESJ-Liga · Open',stufe:'Open',u:'open'}];
+const NEWS=[
+ ['2026-11-01','U18 holt zwei Punkte','Mit vier Toren im zweiten Spiel gewinnt die U18 und klettert auf Platz 6.','18017011448979193'],
+ ['2026-10-29','Ein Bild sagt alles','Ein Foto vom Spieltag, ohne viele Worte.','18155420773538253'],
+ ['2026-10-26','Zweimal knapp verloren','Die Herren verlieren beide Spiele knapp und wollen am nächsten Spieltag zurückschlagen.','18211197283317399'],
+ ['2026-10-04','Drei Punkte vor der Pause','2:0 gegen Züri Süd und ein 3:3, danach zwei Wochen Trainingspause.','18636630217044640'],
+ ['2026-09-20','Erster Grossfeld-Sieg der Herren','Ein motiviertes Team feiert den Auftaktsieg auf dem Grossfeld.','18123108743491404'],
+ ['2026-09-15','Vier U16-Teams starten','Team Weiss führt die Tabelle an, Blau und Orange folgen knapp dahinter.','17973531477133504'],
+ ['2026-09-14','Saisonstart U9 und U11','Erste Eindrücke vom Saisonstart der Kleinsten.','18097157891071208'],
+ ['2026-09-08','Testspiel der Herren','Nicht perfekt, aber lehrreich vor dem Saisonstart am 20. September.','18154905430459089'],
+ ['2026-08-30','Die Grizzlys 2026/27','Das grosse Teamfoto der Saison, mit Dank an die Trikotsponsoren.','18091984772541734'],
+ ['2026-08-28','Teamvorstellung: Herren','Zum Schluss der Teamvorstellung: das Herren-Team.','18103317584228014'],
+ ['2026-08-27','Teamvorstellung: U18','Den Auftakt bei den aktiven Teams macht die U18.','18031548878663523'],
+ ['2026-08-26','Teamvorstellung: U16','Die beiden U16-Teams für die Saison 26/27.','18103619531175775'],
+ ['2026-08-25','Teamvorstellung: U13','Die beiden U13-Teams stellen sich vor.','18135596179621898'],
+ ['2026-08-25','Teamvorstellung: U11','Die Teamfotos der beiden U11-Teams.','17972554013929560'],
+ ['2026-08-24','Danke, Paul','Nach fast zehn Jahren als Coach verabschiedet sich Paul vom Plenum.','18111461051034768'],
+ ['2026-08-24','Fotoshooting: die Kleinsten','Die ersten Bilder vom Fotoshooting sind fertig.','17977177422107851'],
+ ['2026-08-22','Fotoshooting abgeschlossen','6 Altersgruppen und 11 Teams, alle mit neuen Trikots, Hosen, Nummern und Taschen.','18405710920086939'],
+ ['2026-08-16','Danke, Bösch Holzbau','Der neue Anhänger erleichtert Reisen und Transport enorm.','18186096379403732']];
+const FAQ=[
+ ['Wie sind die Grizzlys entstanden?','Seit 2015, entstanden aus der Kinder- und Jugendarbeit der Kirche Wigarten. Heute gibt es 13 Teams von U9 bis zu den Herren.'],
+ ['Darf ich einfach mal vorbeikommen?','Ja, nach Voranmeldung und wenn das Team Platz hat. Turnzeug und Hallenschuhe mitnehmen, ein Schläger kann ausgeliehen werden. Eltern dürfen bei den ersten Trainings zuschauen.'],
+ ['Ab welchem Alter kann mein Kind mitspielen?','Die U9 ist für Kinder, die in der Saison sechs werden oder es schon sind. Den Jahrgang siehst du bei jedem Team.'],
+ ['Wo wird trainiert?','In Fällanden, Schwerzenbach und Volketswil. Am besten am nächsten Standort, Wechsel sind nach Absprache möglich.'],
+ ['Welche Ausrüstung brauche ich?','Turnzeug und nicht abfärbende Hallenschuhe, später einen eigenen Schläger. Nach der Anmeldung ist eine Schutzbrille Pflicht.'],
+ ['Können Mädchen und Erwachsene mitspielen?','Mädchen sind ausdrücklich willkommen, in U13 und U16 spielt pro Block mindestens ein Mädchen. Für Erwachsene gibt es Open und Herren.'],
+ ['Wie laufen die Spieltage?','Der Nachwuchs spielt in der BESJ-Liga im Zürcher Oberland, die Eltern übernehmen den Transport. Die Aktiven haben 7 bis 9 Spieltage, meist mit zwei Spielen.'],
+ ['Wie gehen die Grizzlys mit christlichen Werten um?','Offen für alle Glaubenshintergründe, niemand muss mitmachen. Etwa jedes zweite oder dritte Training gibt es eine kurze Geschichte, manchmal ein Gebet.'],
+ ['Was kostet es?','Nachwuchs CHF 200, U18 CHF 300, Herren CHF 350 pro Jahr, Open ohne festen Beitrag. Bei finanziellen Schwierigkeiten einfach melden.']];
+const stCls=t=>/Warteliste/.test(t)?'l':/Fast voll/.test(t)?'d':'w';
+function rTeams(){
+  const g=S.tgrp||'Alle',list=TEAMS.filter(t=>g=='Alle'||t.grp==g);
+  $('app').innerHTML=`<h1 class="w">Teams</h1><p class="mut" style="margin:10px 0 18px">13 Teams in Fällanden, Schwerzenbach und Volketswil. Nach 3 bis 5 Probetrainings meldest du dich über RudelCheck an.</p>
+  <div class="seg">${['Alle','Kinder','Jugendliche','Erwachsene'].map(k=>`<button data-a="tgrp" data-t="${k}" class="${g==k?'on':''}">${k}</button>`).join('')}</div>
+  <div class="games" style="margin-top:18px">${list.map(t=>`<div class="scard">
+    <div class="row" style="justify-content:space-between;align-items:start"><div><h3 class="w" style="font-size:20px">${esc(t.n)}</h3><div class="small mut" style="margin-top:4px">Jahrgang ${esc(t.j)}</div></div><span class="res ${stCls(t.st)}" style="font-size:12px;font-weight:700">${esc(t.st)}</span></div>
+    ${t.tr.length?`<div style="display:grid;gap:8px">${t.tr.map(([d,z,o])=>`<div class="row" style="gap:10px;flex-wrap:nowrap;align-items:start"><span class="pill" style="min-width:42px;justify-content:center">${esc(d)}</span><div><b style="font-variant-numeric:tabular-nums">${esc(z)}</b><div class="small mut">${esc(o)}</div></div></div>`).join('')}</div>`:'<div class="small mut">Trainingszeiten auf Anfrage beim Coach.</div>'}
+    <div class="small"><span class="mut">${esc(t.lg)}</span>${t.c?`<br>Headcoach: <b>${esc(t.c)}</b>${t.m?` · <a href="mailto:${esc(t.m)}@grizzlys.club">${esc(t.m)}@grizzlys.club</a>`:''}`:''}</div>
+    <div class="row">${t.stufe?`<button class="btn sm" data-a="toplan" data-k="kids" data-st="${esc(t.stufe)}">Spiele und Tabelle</button>`:t.plan?`<button class="btn sm" data-a="toplan" data-k="${esc(t.plan)}">Spiele</button>`:''}<a class="btn sm ${/Warteliste/.test(t.st)?'ghost':'red'}" href="${CLUB}/anmeldung-schnuppertraining/" target="_blank" rel="noopener">${/Warteliste/.test(t.st)?'Auf die Warteliste':'Probetraining'}</a></div></div>`).join('')}</div>
+  <p class="note">Quelle: grizzlys.club/teams, Stand 01.12.2026.</p>`;
+}
+function rMehr(){
+  const sec=S.msec||'news';
+  const tabs=[['news','News'],['mitmachen','Mitmachen'],['events','Camp & Schneetag'],['faq','FAQ'],['verein','Über uns']];
+  let b='';
+  if(sec=='news')b=`<div class="games">${NEWS.map(([d,t,x,img])=>`<article class="scard" style="padding:0;overflow:hidden;gap:0"><img src="${CLUB}/news-bilder/${esc(img)}.jpg" alt="" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--s2);display:block" onerror="this.style.display='none'"><div style="padding:16px;display:grid;gap:6px"><span class="small mut">${esc(dDay(d))}</span><h3 style="font-size:17px">${esc(t)}</h3><p class="small mut" style="margin:0">${esc(x)}</p></div></article>`).join('')}</div><p class="note">Alle Beiträge und Fotos: <a href="${CLUB}/news/" target="_blank" rel="noopener">grizzlys.club/news</a> und Instagram @grizzlysclub.</p>`;
+  if(sec=='mitmachen')b=`<div class="cols"><div class="card" style="display:grid;gap:14px">${[['1','Team finden','Such dein Team nach Jahrgang. Bei jedem Team siehst du, ob Probetrainings frei sind.'],['2','Schnuppern','3 bis 5 Probetrainings, gratis. Du lernst Coaches und Team kennen.'],['3','Anmelden','Wenn es passt, meldest du dich über RudelCheck an. Die Infos bekommst du mit der Bestätigung.']].map(([n,t,x])=>`<div class="row" style="flex-wrap:nowrap;align-items:start;gap:14px"><span class="crest" style="--s:40px;background:var(--red)">${n}</span><div><b>${t}</b><div class="small mut">${x}</div></div></div>`).join('')}
+    <div class="row"><a class="btn red" href="${CLUB}/anmeldung-schnuppertraining/" target="_blank" rel="noopener">Probetraining anmelden</a><a class="btn" href="https://rudelcheck.grizzlys.club/" target="_blank" rel="noopener">RudelCheck öffnen</a></div></div>
+    <div class="card"><h3>Jahresbeitrag</h3><table class="tbl" style="margin-top:8px"><tbody>${[['Schnuppertraining','gratis'],['Nachwuchs','CHF 200'],['U18','CHF 300'],['Herren','CHF 350'],['Open','kein fester Beitrag'],['Grossfeld-Training Juniorinnen','gratis']].map(([a,c])=>`<tr><td style="text-align:left;white-space:normal">${a}</td><td><b>${c}</b></td></tr>`).join('')}</tbody></table>
+    <p class="small mut">Bei finanziellen Schwierigkeiten einfach melden. Mitbringen: Sportkleider und nicht abfärbende Hallenschuhe. Ein Schläger kann ausgeliehen werden, nach der Anmeldung ist eine Schutzbrille Pflicht.</p>
+    <p class="small mut" style="margin:0">Schlägerlänge: aufgestellt etwa eine Faust über dem Bauchnabel, nie über das Brustbein. Für Goalies stellt der Verein die Grundausrüstung.</p></div></div>`;
+  if(sec=='events')b=`<div class="cols"><div class="hero" style="padding:24px;display:grid;gap:12px"><span class="pill">Sommer 2027</span><h2 class="w">Trainingscamp Fiesch</h2><p style="margin:0;color:#e9e2da">15. bis 20. August 2027 im Sport Resort Fiesch (VS). Training auf Gross- und Kleinfeld, dazu Schwimmen, Klettern und Wandern.</p>
+     <div class="small">Für Jahrgang 2011 bis 2018, auch ohne Grizzlys-Team.</div>
+     <table class="tbl"><tbody><tr><td style="text-align:left">Frühbucher bis 31.12.2026</td><td><b>CHF 380</b></td></tr><tr><td style="text-align:left">Ab 1.1.2027</td><td><b>CHF 430</b></td></tr><tr><td style="text-align:left">Geschwister</td><td><b>CHF 50 günstiger</b></td></tr><tr><td style="text-align:left">Ohne Grizzlys-Team</td><td><b>+ CHF 30</b></td></tr></tbody></table>
+     <div class="small mut">Inklusive Zug ab Schwerzenbach, Vollpension und Programm. Anmeldeschluss 30. Juni 2027.</div><a class="btn red" href="${CLUB}/camp/" target="_blank" rel="noopener">Zur Anmeldung</a></div>
+    <div class="hero" style="padding:24px;display:grid;gap:12px"><span class="pill">Sa, 23. Januar 2027</span><h2 class="w">Schneetag Stoos</h2><p style="margin:0;color:#e9e2da">Ski- oder Snowboardtag mit Zug ab Bahnhof Schwerzenbach. Treffpunkt 7:10 Uhr, zurück um etwa 18:30 Uhr.</p>
+     <div class="small">Für U11, U13 und U16, auch ohne Team.</div>
+     <table class="tbl"><tbody><tr><td style="text-align:left">Bis 16 Jahre</td><td><b>CHF 50</b></td></tr><tr><td style="text-align:left">16 bis 18 Jahre</td><td><b>CHF 65</b></td></tr></tbody></table>
+     <div class="small mut">Anmelden bis 3. Januar 2027. Kontakt: Adina Martin, <a href="mailto:adina@grizzlys.club">adina@grizzlys.club</a>, 079 502 88 10.</div><a class="btn red" href="${CLUB}/schneetag/" target="_blank" rel="noopener">Zur Anmeldung</a></div></div>`;
+  if(sec=='faq')b=`<div class="list">${FAQ.map(([q,a])=>`<details class="li" style="display:block"><summary style="cursor:pointer;font-weight:700;list-style:none;display:flex;justify-content:space-between;gap:12px">${esc(q)}<span class="mut">＋</span></summary><p class="mut" style="margin:10px 0 0">${esc(a)}</p></details>`).join('')}</div>`;
+  if(sec=='verein')b=`<div class="cols"><div class="card" style="display:grid;gap:12px"><h3 class="w" style="font-size:22px">Wir sind die Grizzlys</h3><p style="margin:0">Unihockey am Greifensee, seit 2015, für Kinder, Jugendliche und Erwachsene aus Fällanden, Schwerzenbach und Volketswil.</p>
+     ${[['Spass und Lernen','Sportartspezifisches Training, in dem alle besser werden, einzeln und als Team.'],['Sichere Umgebung','Schutz- und Präventionsmassnahmen, damit sich alle wohlfühlen.'],['Für alle da','Mädchen sind besonders willkommen. Für Erwachsene gibt es Plausch und Wettkampf.'],['Gelebte Werte','Wurzeln in der Kinder- und Jugendarbeit der Kirche Wigarten. Wertschätzung, Fairness und Respekt, unabhängig von Herkunft und Glauben.']].map(([t,x])=>`<div><b>${t}</b><div class="small mut">${x}</div></div>`).join('')}
+     <div class="row"><a class="btn sm" href="${CLUB}/storyline/" target="_blank" rel="noopener">Storyline</a><a class="btn sm" href="${CLUB}/praevention/" target="_blank" rel="noopener">Prävention</a><a class="btn sm" href="${CLUB}/kontakt/" target="_blank" rel="noopener">Kontakt</a></div></div>
+    <div class="card"><h3>Headcoaches</h3><div class="list" style="margin-top:10px;border:0">${TEAMS.filter(t=>t.c).map(t=>`<div class="li" style="grid-template-columns:minmax(0,1fr) auto;padding:10px 4px"><div><b>${esc(t.c)}</b><div class="x">${esc(t.n)}</div></div><a class="small" href="mailto:${esc(t.m)}@grizzlys.club">${esc(t.m)}@grizzlys.club</a></div>`).join('')}</div></div></div>
+    <div class="sec" style="margin-top:22px"><h3 style="margin-bottom:10px">Apps der Grizzlys</h3><div class="row"><a class="btn" href="https://rudelcheck.grizzlys.club/" target="_blank" rel="noopener">RudelCheck</a><a class="btn" href="https://apps.apple.com/app/id1463600364" target="_blank" rel="noopener">Grizzlys-App</a><a class="btn" href="https://apps.apple.com/app/id6503037481" target="_blank" rel="noopener">BESJ-Unihockey-App</a><a class="btn ghost" href="${CLUB}/" target="_blank" rel="noopener">grizzlys.club</a></div></div>
+    <div class="sec" style="margin-top:22px"><h3 style="margin-bottom:10px">Sponsoren</h3><div class="spons">${SPONS.map(x=>`<span>${esc(x)}</span>`).join('')}</div></div>`;
+  $('app').innerHTML=`<h1 class="w">Verein</h1><p class="mut" style="margin:10px 0 18px">News, Mitmachen, Anlässe und alles über die Grizzlys.</p>
+   <div class="scroll" style="display:flex;gap:6px;padding-bottom:4px">${tabs.map(([k,n])=>`<button class="btn sm ${sec==k?'white':''}" style="flex:none" data-a="msec" data-t="${k}">${n}</button>`).join('')}</div>
+   <div style="margin-top:18px">${b}</div><p class="note">Quelle: grizzlys.club, Stand 01.12.2026. Powered by Kirche Wigarten.</p>`;
+}
+function nextAll(n){
+  const t0=new Date();t0.setHours(0,0,0,0);
+  const a=GAMES.filter(g=>new Date(g.d)>=t0).map(g=>({d:new Date(g.d),h:g.h,a:g.a,lg:g.lg,v:g.v,id:g.id,stream:g.stream}));
+  if(BESJ)for(const c of BESJ.comps)for(const g of c.games)if((isG(g.home)||isG(g.away))&&g.th==null){const d=new Date(String(g.t).replace(' ','T'));if(d>=t0)a.push({d,h:gName(g.home),a:gName(g.away),lg:'BESJ · '+c.name,v:VENUES[String(g.t).slice(0,10)]||''})}
+  a.sort((x,y)=>x.d-y.d);
+  const seen2=new Set(),b=a.filter(g=>{const k=isG(g.h)?g.h:g.a;if(seen2.has(k))return false;seen2.add(k);return true});
+  return b.slice(0,n).map(g=>`<div class="li"><div class="d">${esc(g.d.toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'2-digit'}))}<small>${esc(g.d.toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'}))} Uhr</small></div><div><div class="m">${isG(g.h)?'<b>'+esc(g.h)+'</b>':esc(g.h)} – ${isG(g.a)?'<b>'+esc(g.a)+'</b>':esc(g.a)}</div><div class="x">${esc(g.lg)}${g.v?' · '+esc(g.v):''}</div></div>${g.stream?`<button class="btn sm" data-a="watch" data-g="${esc(g.id)}">📺</button>`:'<span></span>'}</div>`).join('')||'<div class="li mut">Keine Spiele geplant.</div>';
+}
+
 /* ---------- Player ---------- */
 function rinkSVG(){
   const d=[[30,40,'#a26a3e',40,10],[45,60,'#a26a3e',-30,-20],[60,35,'#a26a3e',20,25],[55,50,'#eee',-35,15],[70,62,'#eee',25,-30],[40,30,'#eee',30,30]];
@@ -563,6 +688,7 @@ function overlay(g){
   const p=ST.phase;
   if(p=='setup')return`<div class="scr pre"><div><div class="big w" style="font-size:clamp(26px,5vw,52px)">Gleich geht's los</div><p style="margin:10px 0 0;color:#e1d6cb">Die Kamera wird eingerichtet. Bleib dran.</p></div></div>`;
   if(p=='adIn'||p=='adOut'){const l=adLeft();return`<div class="scr ad"><div><div class="small" style="font-weight:800;opacity:.55">WERBUNG · ${Math.ceil(l)}</div><div class="big w">Euer Spot hier</div><p style="margin:8px 0 0;font-weight:600">${p=='adIn'?'Intro-Clip, den wir zusammen machen':'Outro-Clip · Danke fürs Zuschauen'}</p></div><div class="prog"><i style="width:${100-l/AD*100}%"></i></div></div>`}
+  if(p=='live'&&!ST.run&&ST.mode!='free'&&((ST.per==0&&clock()>=ST.len)||(ST.per==1&&clock()==0)))return sbHTML(g)+`<div class="scr pre" style="background:#121212e6"><div><div class="small mut">DRITTELSPAUSE</div><div class="big w" style="margin:8px 0">${ST.h} : ${ST.a}</div><p style="margin:0 0 14px;color:#e9e2da">Das 2. Drittel folgt gleich.</p><div class="spons" style="justify-content:center">${SPONS.map(x=>`<span>${esc(x)}</span>`).join('')}</div></div></div>`;
   if(p=='ended')return`<div class="scr end"><div><div class="small mut">FINAL</div><div class="big w">${ST.h} : ${ST.a}</div><p style="margin:10px 0">${esc(g.h)} – ${esc(g.a)}</p><p>${ST.saved?'✅ KI-Highlights sind bereit':'🤖 KI schneidet Tore und Chancen …'}</p>${ST.saved&&S.replays[0]?`<button class="btn red" data-a="openrep" data-r="${esc(S.replays[0].id)}">Highlights ansehen</button>`:''}</div></div>`;
   return sbHTML(g)+`<div class="stat">${g.test?'<span style="background:#f0b43c;color:#111">TEST</span>':''}<span class="lv">● LIVE</span>${room||sb?`<span>👁 ${S.peers||1}</span>`:''}</div><div class="bug">${BEAR(30)}</div>`;
 }
@@ -575,7 +701,8 @@ function rWatch(){
    <h1 class="w" style="margin-top:10px;font-size:clamp(26px,4vw,44px)">${esc(g.h)} – ${esc(g.a)}</h1></div>
    ${ctrl()?liveBtn(g,'red'):''}</div>
   <div class="wgrid"><div><div class="player" id="pl"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice">${rinkSVG()}</svg><video id="wv" playsinline muted autoplay hidden></video><div class="ov" id="wov"></div><div class="floats" id="fl"></div></div>
-    <div class="row" style="justify-content:space-between;margin-top:14px"><div class="react">${['🔥','👏','🐻','😱','🥅'].map(e=>`<button data-a="react" data-e="${e}" aria-label="Reaktion ${e}">${e}</button>`).join('')}</div><span id="conn" class="conn"></span></div></div>
+    <div class="row" style="justify-content:space-between;margin-top:14px"><div class="react">${['🔥','👏','🐻','😱','🥅'].map(e=>`<button data-a="react" data-e="${e}" aria-label="Reaktion ${e}">${e}</button>`).join('')}</div><span id="conn" class="conn"></span></div>
+    <div class="row" style="margin-top:12px"><button class="btn sm" data-a="share">↗ Teilen</button>${!g.test&&!live?'<button class="btn sm" data-a="ics">📅 In Kalender</button>':''}<button class="btn sm" data-a="sound" aria-pressed="${S.fx?'true':'false'}">${S.fx?'🔔 Tor-Alarm an':'🔕 Tor-Alarm aus'}</button><button class="btn sm" data-a="fs">⛶ Vollbild</button></div></div>
    <div style="display:grid;gap:14px;align-content:start">
     <div class="card"><div class="seg" style="width:100%"><button data-a="wtab" data-t="tick" class="${S.wtab=='tick'?'on':''}" style="flex:1">Ticker</button><button data-a="wtab" data-t="chat" class="${S.wtab=='chat'?'on':''}" style="flex:1">Chat</button></div>
      <ul class="feed" id="tick" ${S.wtab=='tick'?'':'hidden'}></ul>
@@ -691,11 +818,19 @@ function act(a,el){
   const d=el.dataset,g=ST&&gameOf(ST.gid),nm=s=>s=='h'?g.h:g.a;
   switch(a){
    case'logout':if(sb){sb.auth.signOut();return}S.name='';S.admin=false;go('login');return;
-   case'watch':S.gid=d.g;go('watch');return;
+   case'watch':S.gid=d.g;go('watch-'+d.g);return;
+   case'share':{const g=gameOf(S.gid),url=location.origin+location.pathname+'#watch-'+S.gid,title=g?'Grizzlys Live: '+g.h+' – '+g.a:'Grizzlys Live';
+     if(navigator.share)navigator.share({title,url}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(url).then(()=>toast('Link kopiert')).catch(()=>toast(url));else toast(url);return}
+   case'ics':{const g=gameOf(S.gid);if(g)icsFor(g);return}
+   case'sound':S.fx=!S.fx;try{localStorage.setItem('gl_fx',S.fx?'1':'0')}catch(e){}unlockAudio();rWatch();return;
+   case'fs':{const pl=$('pl'),v=$('wv');try{if(document.fullscreenElement)document.exitFullscreen();else if(pl.requestFullscreen)pl.requestFullscreen();else if(v&&v.webkitEnterFullscreen&&!v.hidden)v.webkitEnterFullscreen();else toast('Vollbild geht hier nicht. Dreh das Handy quer.')}catch(e){}return}
    case'golive':{const g=gameOf(d.g);if(g&&!isLive(g)&&now()<startAt(g)){toast('Der Stream lässt sich erst ab '+fmtStart(g)+' starten (5 Minuten vor Anpfiff).');return}openCam(d.g);return}
    case'custom':customForm(d.kid,d.h,d.aw);return;
    case'reset':{const T={stream:['Stream zurücksetzen?','Der laufende Stream endet bei allen Zuschauern. Spielstand, Uhr und Ticker werden gelöscht.'],chat:['Chat leeren?','Alle Chat-Nachrichten werden für alle gelöscht.'],rep:['Highlights löschen?','Alle Aufnahmen und Highlights auf diesem Gerät werden gelöscht.'],all:['Alles löschen?','Stream, Chat und Highlights werden gelöscht. Das lässt sich nicht rückgängig machen.']}[d.t];
      if(T&&ctrl())confirmBox(T[0],T[1],()=>doReset(d.t));return}
+   case'tgrp':S.tgrp=d.t;rTeams();return;
+   case'msec':S.msec=d.t;rMehr();return;
+   case'toplan':S.tab=d.k;if(d.st){S.stufe=d.st;S.kteam='g'}go('spielplan');return;
    case'teststream':{if(ST&&isLive(gameOf(ST.gid))&&!(ST.custom&&ST.custom.test)){toast('Es läuft gerade ein echter Stream. Beende ihn zuerst.');return}
      const tg=TESTG;
      if(!(ST&&ST.gid=='test'&&isLive(tg)))ST=null;openCam('test',tg);return}
