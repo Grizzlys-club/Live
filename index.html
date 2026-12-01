@@ -1233,7 +1233,9 @@ function playClip(i){
   const L=S.clipList||[],c=L[i],v=$('cvp');if(!c||!v)return;let j=0;
   const t=$('cvt');if(t)t.textContent=c.x;
   document.querySelectorAll('[data-a=clip]').forEach(b=>b.className='btn sm '+(+b.dataset.i==i?'red':'ghost'));
-  const go_=()=>{v.src=c.clip[j];v.load();v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})};
+  const go_=async()=>{const u=c.clip[j];let src=u;
+    try{S.clipBlobs=S.clipBlobs||{};if(!S.clipBlobs[u]){const res=await fetch(u);const buf=await res.arrayBuffer();const h=new Uint8Array(buf,4,4);const mp4=String.fromCharCode(...h)=='ftyp';S.clipBlobs[u]=URL.createObjectURL(new Blob([buf],{type:mp4?'video/mp4':'video/webm'}))}src=S.clipBlobs[u]}catch(e){}
+    if($('cvp')!==v)return;v.src=src;v.load();v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})};
   v.onerror=()=>{const t2=$('cvt');if(t2)t2.textContent=c.x+' – Clip lädt nicht ('+(v.error&&v.error.code)+')'};
   v.onended=()=>{j++;if(j<c.clip.length)go_();else if(i+1<L.length)playClip(i+1)};go_();
 }
