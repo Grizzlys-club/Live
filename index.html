@@ -224,6 +224,56 @@ input,select{min-height:48px;padding:10px 14px;border-radius:12px;border:1.5px s
 .adv .spotw{display:grid;justify-items:center;width:100%}.adv .slogo{width:min(72%,560px);max-height:40%;height:auto;object-fit:contain;filter:drop-shadow(0 8px 30px #ff660055)}
 .adv .sc.on .slogo{animation:slogo 1s cubic-bezier(.2,1.2,.3,1) both}
 @keyframes slogo{0%{opacity:0;transform:scale(.6);filter:blur(10px)}60%{opacity:1;filter:blur(0) drop-shadow(0 8px 30px #ff6600aa)}100%{transform:scale(1)}}
+
+/* Werbespot 2.0 */
+.v2 .stripes{position:absolute;inset:-60%;background:repeating-linear-gradient(-55deg,#ff660010 0 38px,transparent 38px 120px);animation:stripeMv 7s linear infinite}
+@keyframes stripeMv{to{transform:translate(98px,-68px)}}
+.v2 .parts i{position:absolute;bottom:-12px;border-radius:50%;background:#ff8a3d;box-shadow:0 0 12px #ff6600;opacity:.8;animation:rise linear infinite}
+@keyframes rise{0%{transform:translate(0,0)}100%{transform:translate(var(--dx),-115vh);opacity:0}}
+.v2 .sc{transform:scale(1.08);transition:opacity .45s,visibility .45s,transform .6s cubic-bezier(.2,.9,.2,1)}.v2 .sc.on{transform:none}
+.v2 .fl{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(circle at 50% 50%,#ffb37a,#ff6600 40%,transparent 70%);opacity:0;animation:scFl .5s ease-out}
+@keyframes scFl{0%{opacity:.55}100%{opacity:0}}
+.v2 .ltr span{display:inline-block;opacity:0}.v2 .sc.on .ltr span{animation:ltrIn .55s cubic-bezier(.2,1.5,.3,1) both}
+@keyframes ltrIn{from{opacity:0;transform:translateY(50px) rotate(10deg) scale(.5)}to{opacity:1;transform:none}}
+.v2 .lgwrap{position:relative;display:inline-block}.v2 .sc.on .drop{animation:drop .7s cubic-bezier(.3,1.6,.4,1) both;filter:drop-shadow(0 12px 50px #ff6600aa)}
+@keyframes drop{0%{opacity:0;transform:translateY(-140px) scale(.4) rotate(-25deg)}100%{opacity:1;transform:none}}
+.v2 .ring{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px;border:3px solid #ff6600;border-radius:50%;opacity:0}
+.v2 .sc.on .ring{animation:ring 1.3s .55s ease-out both}.v2 .sc.on .ring.r2{animation-delay:.75s;border-color:#ffb37a}
+@keyframes ring{0%{opacity:.95;transform:scale(1)}100%{opacity:0;transform:scale(22)}}
+.v2 .shine{position:relative;display:inline-block;overflow:hidden;width:min(72%,560px)}.v2 .shine .slogo{width:100%;max-height:none}
+.v2 .sc.on .shine .slogo{animation:wipeIn .8s cubic-bezier(.7,0,.2,1) both}
+@keyframes wipeIn{from{clip-path:inset(0 100% 0 0);transform:translateX(-40px)}to{clip-path:inset(0 0 0 0);transform:none}}
+.v2 .shine::after{content:"";position:absolute;top:-20%;bottom:-20%;width:30%;left:-40%;background:linear-gradient(100deg,transparent,#ffffffcc,transparent);transform:skewX(-20deg)}
+.v2 .sc.on .shine::after{animation:shineMv 1s .85s ease-in-out both}@keyframes shineMv{to{left:120%}}
+.v2 .slog{font:800 clamp(15px,2.9vw,30px)/1.2 Inter;margin-top:22px}.v2 .slog span{display:inline-block;opacity:0}.v2 .sc.on .slog span{animation:rUp1 .45s both}
+.v2 .web{font:800 clamp(11px,1.7vw,15px)/1 Inter;letter-spacing:.22em;text-transform:uppercase;margin-top:14px;padding-bottom:6px;background:linear-gradient(#ff6600,#ff6600) 50% 100%/0 2px no-repeat}
+.v2 .sc.on .web{animation:rUp .5s .9s both,uline .6s 1.2s both}@keyframes uline{to{background-size:100% 2px}}
+.v2 .dots{display:flex;gap:8px;justify-content:center;margin-top:18px}.v2 .dots i{width:26px;height:4px;border-radius:4px;background:#ffffff33}.v2 .dots i.on{background:var(--red)}
+.v2 .sc.on .flyL{display:inline-block;animation:flyL .7s cubic-bezier(.2,1.3,.3,1) both}.v2 .sc.on .flyR{display:inline-block;animation:flyR .7s cubic-bezier(.2,1.3,.3,1) both}
+@keyframes flyL{from{opacity:0;transform:translateX(-60vw) rotate(-30deg)}}@keyframes flyR{from{opacity:0;transform:translateX(60vw) rotate(30deg)}}
+.v2 .vsx{font-style:normal;color:var(--red);font-family:Bungee;font-size:1.6em;display:inline-block}.v2 .sc.on .vsx{animation:rSlam .5s .55s cubic-bezier(.2,1.4,.3,1) both}
+.v2 .sc.on .shake{animation:shake .4s .75s both}@keyframes shake{20%{transform:translate(-6px,3px)}40%{transform:translate(6px,-3px)}60%{transform:translate(-4px,2px)}80%{transform:translate(3px,-1px)}}
+.v2 .names{display:flex;justify-content:center;gap:clamp(40px,14vw,160px);font-weight:800;font-size:clamp(11px,1.8vw,16px);color:#ffd5b8}
+.v2 .cdw{position:relative;width:100%;display:grid;place-items:center;margin-top:8px}.v2 .cd{display:block;width:100%;text-align:center;font-size:clamp(70px,17vw,180px)}
+.v2 .cdring{position:absolute;left:50%;top:50%;width:clamp(90px,18vw,190px);height:clamp(90px,18vw,190px);transform:translate(-50%,-50%);border-radius:50%;border:4px solid #ff6600;opacity:0;animation:cdR 1s ease-out}
+@keyframes cdR{0%{opacity:.9;transform:translate(-50%,-50%) scale(.6)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.6)}}
+.v2 .slam{display:inline-block}.v2 .sc.on .slam{animation:rSlam .6s .5s cubic-bezier(.2,1.4,.3,1) both}
+.v2 .gl{display:flex;flex-wrap:wrap;gap:6px 10px;justify-content:center;max-width:70ch;margin:auto}.v2 .gl span{background:#ffffff14;border-radius:999px;padding:5px 11px;font-size:clamp(10px,1.5vw,13px);font-weight:700;opacity:0}.v2 .sc.on .gl span{animation:rUp1 .4s both}
+.v2 .chips{display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap}.v2 .chips span{background:var(--red);color:#111;font-weight:800;border-radius:999px;padding:7px 14px;font-size:clamp(11px,1.6vw,15px)}
+.v2 .confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}.v2 .confetti i{position:absolute;top:-20px;width:8px;height:14px;opacity:0}.v2 .sc.on .confetti i{animation:conf 2.6s ease-in both}
+@keyframes conf{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:1;transform:translateY(110vh) rotate(720deg)}}
+
+/* Werbespot passt sich der Grösse des Videofensters an */
+.adv.v2{container-type:size}
+.v2 .t1{font-size:min(14cqh,7cqw)!important}.v2 .t2{font-size:min(3.6cqh,15px)!important;margin-top:1.2cqh!important}
+.v2 .lgwrap .lg{width:min(30cqh,120px)!important;height:auto!important}
+.v2 .crest{--s:min(24cqh,72px)!important;width:var(--s)!important;height:var(--s)!important}.v2 .crest img{width:100%!important;height:100%!important}
+.v2 .cd{font-size:min(30cqh,180px)!important;line-height:1}.v2 .cdring{width:min(34cqh,190px);height:min(34cqh,190px)}
+.v2 .big1{font-size:min(20cqh,90px)!important}
+.v2 .shine{width:min(64cqw,95cqh,560px)}.v2 .slog{font-size:min(5.6cqh,30px);margin-top:2.4cqh}.v2 .web{margin-top:1.6cqh}.v2 .dots{margin-top:2cqh}
+.v2 .spotw .t2{margin-bottom:2.4cqh!important}
+.v2 .names{font-size:min(3.6cqh,16px)}.v2 .vs{margin:2cqh 0 1cqh!important}
+@container (max-height:300px){.v2 .gl span:nth-child(n+3){display:none}.v2 .names{display:none}.v2 .chips span{padding:4px 9px;font-size:10px}.adv .tag{transform:scale(.8);transform-origin:0 0}}
 </style>
 </head>
 <body>
@@ -822,27 +872,81 @@ function adScenes(g,p){
    [13,17,`<div><div class="t1 a1" style="font-size:clamp(22px,5vw,52px)">Die Highlights</div><div class="t2 a2">sind gleich unter «Highlights» bereit</div><div class="t2 a3" style="color:#fff;letter-spacing:.2em">⚽ Tore · ⭐ Chancen · 🎬 Zeitlupe</div></div>`],
    [17,20,`<div>${BEAR(90).replace('class="lg"','class="lg a1"')}<div class="t1 a2" style="margin-top:12px;font-size:clamp(22px,5vw,52px)">Bis zum nächsten <em>Spiel</em></div><div class="t2 a3">Probetraining? grizzlys.club</div></div>`]];
 }
+
+/* ---------- Werbespot 2.0 (mit Ton und mehr Animation) – zuerst nur in der Vorschau #werbung ---------- */
+const AD_V2_LIVE=false;
+const ltr=(t,d=0)=>`<span class="ltr">${[...t].map((c,i)=>`<span style="animation-delay:${(d+i*.05).toFixed(2)}s">${c==' '?'&nbsp;':esc(c)}</span>`).join('')}</span>`;
+function spot2(x,i,n){const f=S.spons.find(o=>o.name.toLowerCase().startsWith(x.k)),lg=LOGOS['$'+x.k];
+  const dots=`<div class="dots">${Array.from({length:n},(_,j)=>`<i class="${j==i?'on':''}"></i>`).join('')}</div>`;
+  if(f&&f.video)return`<div style="width:100%;height:100%;display:grid;place-items:center"><video class="spot a1" src="${esc(f.url)}" autoplay muted playsinline loop></video></div>`;
+  const src=f?f.url:lg;
+  return`<div class="spotw"><div class="t2 a2" style="margin-bottom:22px">Partner der Grizzlys</div>${src?`<div class="shine"><img class="slogo" src="${esc(src)}" alt="${esc(x.n)}"></div>`:`<div class="big1 a1">${esc(x.n)}</div>`}
+   ${x.s?`<div class="slog">${x.s.split(' ').map((w,j)=>`<span style="animation-delay:${(.55+j*.09).toFixed(2)}s">${esc(w)}</span>`).join(' ')}</div>`:''}<div class="web a4">${esc(x.w)}</div>${dots}</div>`}
+function adScenes2(g,p){
+  const L=p=='adIn'?SPOTS.vor:SPOTS.nach,st=p=='adIn'?6.5:5,len=(p=='adIn'?8.5:8)/L.length;
+  const spots=L.map((x,i)=>[st+i*len,st+(i+1)*len,spot2(x,i,L.length)]);
+  const logo=(sz)=>`<div class="lgwrap"><div class="ring"></div><div class="ring r2"></div>${BEAR(sz).replace('class="lg"','class="lg drop"')}</div>`;
+  if(p=='adIn')return[
+   [0,4,`<div>${logo(120)}<div class="t1" style="margin-top:16px">${ltr('GRIZZLYS ',.55)}<em>${ltr('LIVE',1)}</em></div><div class="t2 a4">Unihockey am Greifensee</div></div>`],
+   [4,6.5,`<div><div class="t2 a1">präsentiert von</div><div class="t1" style="font-size:clamp(24px,5vw,54px)">${ltr('UNSEREN PARTNERN',.15)}</div></div>`],
+   ...spots,
+   [15,20,`<div style="width:100%"><div class="t2 a1">${esc(g.lg||'Heute')} · gleich live</div><div class="vs shake" style="margin:16px 0 6px"><span class="flyL">${crest(g.h,72)}</span><i class="vsx">VS</i><span class="flyR">${crest(g.a,72)}</span></div>
+     <div class="names a3"><span>${esc(gName(g.h))}</span><span>${esc(gName(g.a))}</span></div><div class="cdw"><div class="cdring"></div><div class="cd" data-cd2>5</div></div></div>`]];
+  const goals=[...ST.ev].filter(e=>e.k=='goal').reverse();
+  return[
+   [0,5,`<div style="width:100%"><div class="t2 a1">Schlusspfiff</div><div class="vs shake" style="margin:12px 0"><span class="flyL">${crest(g.h,60)}</span><span class="big1 slam">${ST.h}:${ST.a}</span><span class="flyR">${crest(g.a,60)}</span></div><div class="gl">${goals.slice(0,8).map((e,i)=>`<span style="animation-delay:${(.8+i*.15).toFixed(2)}s">⚽ ${esc(e.c+' '+e.x)}</span>`).join('')||'<span>Danke fürs Mitfiebern</span>'}</div></div>`],
+   ...spots,
+   [13,17,`<div><div class="t1" style="font-size:clamp(24px,5.4vw,58px)">${ltr('DIE HIGHLIGHTS',.1)}</div><div class="t2 a2">sind gleich unter «Highlights» bereit</div><div class="chips a3"><span>⚽ Tore</span><span>⭐ Chancen</span><span>🎬 Zeitlupe</span></div></div>`],
+   [17,20,`<div>${logo(96)}<div class="t1" style="margin-top:14px;font-size:clamp(22px,5vw,52px)">${ltr('BIS ZUM NÄCHSTEN ',.4)}<em>${ltr('SPIEL',1.2)}</em></div><div class="t2 a4">Probetraining? grizzlys.club</div><div class="confetti">${Array.from({length:36},(_,i)=>`<i style="left:${(i*97)%100}%;animation-delay:${((i*37)%100)/60}s;background:${['#ff6600','#fff','#ffb37a','#b84700'][i%4]}"></i>`).join('')}</div></div>`]];
+}
+function adHTML2(g,p){const parts=Array.from({length:26},(_,i)=>`<i style="left:${(i*41)%100}%;--dx:${((i*53)%80)-40}px;animation-duration:${5+(i*7)%6}s;animation-delay:-${(i*1.3)%8}s;width:${2+i%4}px;height:${2+i%4}px"></i>`).join('');
+  return`<div class="adv v2" data-adk="${p}${ST.adAt}"><div class="bg"></div><div class="stripes"></div><div class="parts">${parts}</div>${adScenes2(g,p).map(([f,t,h])=>`<div class="sc" data-f="${f}" data-t="${t}">${h}</div>`).join('')}<div class="fl"></div><div class="grain"></div><div class="tag">WERBUNG · <span data-adl>${Math.ceil(adLeft())}</span></div><div class="bar" data-adb></div></div>`}
+/* Ton: selbst erzeugt (kein fremdes Lied, keine Rechte nötig) */
+const SFX={ctx:null,out:null,nodes:[]};
+function sfxStop(){SFX.nodes.forEach(n=>{try{n.stop()}catch(e){}});SFX.nodes=[]}
+function sfxPlay(p,offset){
+  try{if(!SFX.ctx){SFX.ctx=new (window.AudioContext||window.webkitAudioContext)();SFX.out=SFX.ctx.createGain();SFX.out.gain.value=.55;const c=SFX.ctx.createDynamicsCompressor();SFX.out.connect(c);c.connect(SFX.ctx.destination)}}catch(e){return}
+  const A=SFX.ctx;A.resume&&A.resume();sfxStop();const T0=A.currentTime+.05-offset,on=t=>t>=offset-.01;
+  const noise=(()=>{const b=A.createBuffer(1,A.sampleRate*2,A.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b})();
+  const env=(g,t,a,v,r)=>{g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(0.0001,t+a+r)};
+  const keep=n=>{SFX.nodes.push(n);return n};
+  const kick=(t,v=1)=>{const o=keep(A.createOscillator()),g=A.createGain();o.frequency.setValueAtTime(160,t);o.frequency.exponentialRampToValueAtTime(42,t+.16);env(g,t,.004,v,.28);o.connect(g);g.connect(SFX.out);o.start(t);o.stop(t+.35)};
+  const nz=(t,dur,type,f,v,f2)=>{const s=keep(A.createBufferSource());s.buffer=noise;const fl=A.createBiquadFilter();fl.type=type;fl.frequency.setValueAtTime(f,t);if(f2)fl.frequency.exponentialRampToValueAtTime(f2,t+dur);const g=A.createGain();env(g,t,Math.min(.01,dur/3),v,dur);s.connect(fl);fl.connect(g);g.connect(SFX.out);s.start(t);s.stop(t+dur+.05)};
+  const hat=t=>nz(t,.045,'highpass',8000,.18),clap=t=>nz(t,.14,'bandpass',1600,.35);
+  const tone=(t,f,dur,type='sawtooth',v=.16,lp=900)=>{const o=keep(A.createOscillator()),fl=A.createBiquadFilter(),g=A.createGain();o.type=type;o.frequency.setValueAtTime(f,t);fl.type='lowpass';fl.frequency.value=lp;env(g,t,.01,v,dur);o.connect(fl);fl.connect(g);g.connect(SFX.out);o.start(t);o.stop(t+dur+.05)};
+  const riser=(t,d)=>{const s=keep(A.createBufferSource());s.buffer=noise;s.loop=true;const fl=A.createBiquadFilter();fl.type='bandpass';fl.Q.value=4;fl.frequency.setValueAtTime(300,t);fl.frequency.exponentialRampToValueAtTime(7000,t+d);const g=A.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.45,t+d);g.gain.exponentialRampToValueAtTime(.0001,t+d+.05);s.connect(fl);fl.connect(g);g.connect(SFX.out);s.start(t);s.stop(t+d+.1)};
+  const impact=t=>{kick(t,1.4);nz(t,1.1,'lowpass',900,.6,60);tone(t,48,1.4,'sine',.5,200)};
+  const whoosh=t=>nz(t,.45,'bandpass',3500,.3,350);
+  const beat=(a,b,vol=1)=>{const bass=[55,55,65.41,49];for(let t=a,i=0;t<b-.01;t+=.25,i++){const at=T0+t;if(!on(t))continue;if(i%4==0)kick(at,.9*vol);if(i%2==1)hat(at);if(i%8==4)clap(at);if(i%2==0)tone(at,bass[Math.floor(i/16)%4]*(i%4==2?2:1),.22,'sawtooth',.13*vol,700)}};
+  const at=t=>T0+t;
+  if(p=='adIn'){if(on(0))riser(at(0),.6);if(on(.6))impact(at(.6));[4,6.5,9.33,12.17,15].forEach(t=>on(t)&&whoosh(at(t)-.15));beat(4,15);
+    [15,16,17,18,19].forEach(t=>on(t)&&(tone(at(t),880,.16,'square',.12,3000),kick(at(t),.8)));if(on(19.85)){impact(at(19.85));[220,277,330,440].forEach(f=>tone(at(19.85),f,1.4,'sawtooth',.08,2500))}}
+  else{if(on(.4))impact(at(.4));[5,7.67,10.33,13,17].forEach(t=>on(t)&&whoosh(at(t)-.15));beat(1,17,.8);if(on(17.3))impact(at(17.3));if(on(17.3))[196,247,294,392].forEach(f=>tone(at(17.3),f,2.4,'sawtooth',.07,2200))}
+}
 /* Vorschau der beiden Werbespots: .../Live/#werbung (ohne Anmeldung, ohne Stream) */
-let PV=null;
+let PV=null;const PVS={snd:false};
 function rAdPreview(){
   $('nav').innerHTML='';$('tabs').innerHTML='';
   const g=GAMES.find(x=>x.stream&&new Date(x.d)>now())||TESTG;
   const real=ST;
   $('app').innerHTML=`<h1 class="w" style="font-size:clamp(24px,4vw,40px)">Werbespots · Vorschau</h1><p class="mut" style="margin:8px 0 16px">So sehen die Zuschauer die 20 Sekunden vor und nach dem Spiel. Beispielspiel: ${esc(gName(g.h))} – ${esc(gName(g.a))}</p>
-   <div class="seg" style="margin-bottom:14px"><button data-pv="adIn" class="on">▶ Vor dem Spiel</button><button data-pv="adOut">▶ Nach dem Spiel</button></div>
+   <div class="row" style="gap:10px;margin-bottom:14px;flex-wrap:wrap"><div class="seg"><button data-pv="adIn" class="on">▶ Vor dem Spiel</button><button data-pv="adOut">▶ Nach dem Spiel</button></div><button class="btn red sm" id="pvsnd">🔊 Ton an</button></div>
    <div class="player" id="pvp" style="max-width:1100px"><div id="pvo" style="position:absolute;inset:0"></div></div>
    <p class="small mut" style="margin-top:12px">Tipp: Für Vollbild aufs Video tippen.</p>`;
   const run=p=>{clearInterval(PV);const fake=fresh(g);fake.phase=p;fake.ad=AD;fake.adAt=now();fake.h=p=='adOut'?3:0;fake.a=p=='adOut'?2:0;
     fake.ev=p=='adOut'?[{t:900,c:'28:10',k:'goal',x:'Tor '+gName(g.h),s:'h'},{t:700,c:'21:40',k:'goal',x:'Tor '+gName(g.a),s:'a'},{t:500,c:'14:02',k:'goal',x:'Tor '+gName(g.h),s:'h'},{t:300,c:'09:31',k:'goal',x:'Tor '+gName(g.a),s:'a'},{t:100,c:'03:12',k:'goal',x:'Tor '+gName(g.h),s:'h'}]:[];
-    const o=$('pvo');if(!o)return;ST=fake;o.innerHTML=adHTML(g,p);ST=real;
+    const o=$('pvo');if(!o)return;ST=fake;o.innerHTML=adHTML2(g,p);o._sc='';ST=real;if(PVS.snd)sfxPlay(p,0);
     document.querySelectorAll('[data-pv]').forEach(b=>b.classList.toggle('on',b.dataset.pv==p));
-    PV=setInterval(()=>{const o2=$('pvo');if(!o2||location.hash!='#werbung'){clearInterval(PV);return}ST=fake;adTick(o2);const left=adLeft();ST=real;if(left<=0)run(p=='adIn'?'adOut':'adIn')},200)};
+    PV=setInterval(()=>{const o2=$('pvo');if(!o2||location.hash!='#werbung'){clearInterval(PV);sfxStop();return}ST=fake;adTick(o2);const left=adLeft();ST=real;if(left<=0)run(p=='adIn'?'adOut':'adIn')},200)};
   document.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>run(b.dataset.pv));
+  $('pvsnd').onclick=()=>{PVS.snd=!PVS.snd;$('pvsnd').textContent=PVS.snd?'🔇 Ton aus':'🔊 Ton an';if(PVS.snd)run(document.querySelector('[data-pv].on').dataset.pv);else sfxStop()};
   $('pvp').onclick=()=>{const e=$('pvp');(document.fullscreenElement?document.exitFullscreen():e.requestFullscreen&&e.requestFullscreen())};
   run('adIn');
 }
 function adHTML(g,p){return`<div class="adv" data-adk="${p}${ST.adAt}"><div class="bg"></div><div class="stripe"></div>${adScenes(g,p).map(([f,t,h])=>`<div class="sc" data-f="${f}" data-t="${t}">${h}</div>`).join('')}<div class="grain"></div><div class="tag">WERBUNG · <span data-adl>${Math.ceil(adLeft())}</span></div><div class="bar" data-adb></div></div>`}
-function adTick(o){const e=AD-adLeft();o.querySelectorAll('.sc').forEach(x=>x.classList.toggle('on',e>=+x.dataset.f&&e<+x.dataset.t));
+function adTick(o){const e=AD-adLeft();let cur='';o.querySelectorAll('.sc').forEach(x=>{const on=e>=+x.dataset.f&&e<+x.dataset.t;x.classList.toggle('on',on);if(on)cur=x.dataset.f});
+  if(o._sc!==cur){o._sc=cur;const fl=o.querySelector('.fl');if(fl){fl.style.animation='none';void fl.offsetWidth;fl.style.animation=''}}
+  const rg=o.querySelector('.cdring');if(rg){const n=Math.ceil(adLeft());if(rg._n!==n){rg._n=n;rg.style.animation='none';void rg.offsetWidth;rg.style.animation=''}}
   const l=o.querySelector('[data-adl]');if(l)l.textContent=Math.max(0,Math.ceil(adLeft()));const b=o.querySelector('[data-adb]');if(b)b.style.width=Math.min(100,e/AD*100)+'%';
   const c=o.querySelector('[data-cd2]');if(c){const n=Math.max(1,Math.ceil(adLeft()));if(c.textContent!=n){c.textContent=n;c.style.animation='none';void c.offsetWidth;c.style.animation=''}}}
 function overlay(g){
@@ -896,7 +1000,7 @@ function morph(el,html){if(!el)return;if(el._mh===html)return;el._mh=html;if(!el
   const ac=[...el.childNodes],bc=[...t.content.childNodes];for(let i=0;i<Math.max(ac.length,bc.length);i++){if(!ac[i])el.appendChild(bc[i]);else if(!bc[i])ac[i].remove();else morphNode(ac[i],bc[i])}}
 function paintWatch(){
   const g=gameOf(S.gid),o=$('wov');if(!o||!g)return;
-  if(ST&&ST.gid==g.id&&(ST.phase=='adIn'||ST.phase=='adOut')){const k=ST.phase+ST.adAt;if(o.dataset.adk!==k){o.innerHTML=adHTML(g,ST.phase);o.dataset.adk=k;o._mh=''}adTick(o)}
+  if(ST&&ST.gid==g.id&&(ST.phase=='adIn'||ST.phase=='adOut')){const k=ST.phase+ST.adAt;if(o.dataset.adk!==k){o.innerHTML=(AD_V2_LIVE?adHTML2:adHTML)(g,ST.phase);o.dataset.adk=k;o._mh=''}adTick(o)}
   else{if(o.dataset.adk){delete o.dataset.adk;o.innerHTML='';o._mh=''}morph(o,overlay(g))}
   const v=$('wv');if(v)v.hidden=!(ST&&ST.gid==g.id&&ST.phase=='live'&&(cam.stream||cam.url||remote.ms));
   if(ST&&ST.phase=='ended'&&$('gcards')&&!$('gcards').dataset.e){$('gcards').dataset.e='1';if(ST.key)loadVotes(ST.key);paintGameCards()}
