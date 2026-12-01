@@ -272,6 +272,9 @@ const RESULTS=[
  ['2026-10-18','Grizzlys U18','UHC R. Grabs-Werdenberg',4,3,U18],['2026-10-04','Grizzlys Herren','Glattal Falcons III',3,3,H4]];
 const KIDS=[['2026-12-05','Spieltag 4','Turnhalle Mettlen, Pfäffikon'],['2027-01-16','Spieltag 5','MZH Dorf, Bäretswil'],['2027-01-30','Spieltag 6','Sporthalle Hüssenbüel, Hinwil'],['2027-03-20','Spieltag 7','MZH Dorf, Bäretswil']];
 const SPONS=['GGA Maur','Fuhr Buser Partner PBK','BK Natursteine','Zürcher Kantonalbank','Mobiliar Uster','Bösch Holzbau'];
+/* Werbespots: 3 Sponsoren vor dem Spiel, 3 nach dem Spiel. Logo/Video in der Verwaltung hochladen, Dateiname mit dem Schlüssel beginnen (z.B. zkb.png, boesch.mp4). */
+const SPOTS={vor:[{k:'zkb',n:'Zürcher Kantonalbank',w:'zkb.ch'},{k:'mobiliar',n:'Mobiliar Uster',w:'mobiliar.ch/uster'},{k:'gga',n:'GGA Maur',w:'gga.ch'}],
+ nach:[{k:'boesch',n:'Bösch Holzbau',w:'boesch-holzbau.ch'},{k:'bk',n:'BK Natursteine',w:'kuster-natursteine.ch'},{k:'fuhr',n:'Fuhr Buser Partner PBK',w:'bau-oek.ch'}]};
 const ABBR={'Red Lions Frauenfeld II':'RLF','White Indians Inwil-Baar II':'WII','Züri Süd III':'ZSÜ','Zürich Oberland Pumas III':'ZOP','UHC Uster II':'UST','UHC R. Grabs-Werdenberg':'GRW','UHC Herisau':'HER','Innebandy Zürich 11 II':'IBZ','Glattal Falcons III':'GLF','Floorball Chur United II':'CHU','UHC S-G Wetzikon':'WET','UHC Zimmerberg Hawks':'ZBH','UHC Tägerwilen':'TÄG','I. M. Davos-Klosters':'DAV','Jona-Uznach Flames II':'JUF','FB Riders DBR':'RID','Grasshopper Club Zürich II':'GCZ'};
 const isG=n=>/^(Grizzlys|Unihockey am Greifensee)/.test(String(n));
 const gName=n=>String(n).replace(/^Unihockey am Greifensee/,'Grizzlys');
@@ -764,21 +767,23 @@ function sbHTML(g){
 }
 
 /* ---------- Werbespot: je 20 Sekunden am Anfang und am Ende ---------- */
+function spotHTML(x){const f=S.spons.find(o=>o.name.toLowerCase().startsWith(x.k));
+  const m=f?(f.video?`<video class="spot a1" src="${esc(f.url)}" autoplay muted playsinline loop></video>`:`<img class="spot a1" src="${esc(f.url)}" alt="${esc(x.n)}" style="max-height:46%;padding:14px 22px">`):`<div class="big1 a1" style="font-size:clamp(26px,6.4vw,70px)">${esc(x.n)}</div>`;
+  return f&&f.video?`<div style="width:100%;height:100%;display:grid;place-items:center">${m}</div>`:`<div><div class="t2 a2" style="margin-bottom:16px">Partner der Grizzlys</div>${m}${f?`<div class="t1 a3" style="font-size:clamp(18px,3.6vw,36px);margin-top:16px">${esc(x.n)}</div>`:''}<div class="t2 a4" style="color:#fff;letter-spacing:.2em;margin-top:12px">${esc(x.w)}</div></div>`}
 function adScenes(g,p){
-  const sp=S.spons.length?S.spons[(+ST.adI||0)%S.spons.length]:null;
-  const wall=`<div class="sw">${SPONS.map((x,i)=>`<span style="animation-delay:${.25+i*.12}s">${esc(x)}</span>`).join('')}</div>`;
-  const spot=sp?(sp.video?`<video class="spot a1" src="${esc(sp.url)}" autoplay muted playsinline loop></video>`:`<img class="spot a1" src="${esc(sp.url)}" alt="Sponsor">`):'';
+  const L=p=='adIn'?SPOTS.vor:SPOTS.nach,st=p=='adIn'?7:5,len=8/L.length;
+  const spots=L.map((x,i)=>[st+i*len,st+(i+1)*len,spotHTML(x)]);
   if(p=='adIn')return[
    [0,4,`<div>${BEAR(110).replace('class="lg"','class="lg a1"')}<div class="t1 a2" style="margin-top:14px">GRIZZLYS <em>LIVE</em></div><div class="t2 a3">Unihockey am Greifensee</div></div>`],
-   [4,9,`<div><div class="t2 a1">präsentiert von</div><div class="t1 a2" style="font-size:clamp(22px,4.6vw,48px)">unseren Partnern</div>${wall}</div>`],
-   [9,15,sp?`<div style="width:100%;height:100%;display:grid;place-items:center">${spot}</div>`:SPONS.map((x,i)=>'').join('')+`<div><div class="t2 a1">Danke an</div><div class="big1 a2">${esc(SPONS[(+ST.adI||0)%SPONS.length])}</div><div class="t2 a3">und alle Partner der Grizzlys</div></div>`],
+   [4,7,`<div><div class="t2 a1">präsentiert von</div><div class="t1 a2" style="font-size:clamp(22px,4.6vw,48px)">unseren Partnern</div></div>`],
+   ...spots,
    [15,20,`<div><div class="t2 a1">${esc(g.lg||'Heute')} · gleich live</div><div class="vs a2" style="margin:14px 0">${crest(g.h,64)}<i>VS</i>${crest(g.a,64)}</div><div class="cd" data-cd2>5</div></div>`]];
   const goals=[...ST.ev].filter(e=>e.k=='goal').reverse();
   return[
-   [0,6,`<div><div class="t2 a1">Schlusspfiff</div><div class="vs a2" style="margin:12px 0">${crest(g.h,54)}<span class="big1">${ST.h}:${ST.a}</span>${crest(g.a,54)}</div><div class="a3 small" style="opacity:.85;max-width:60ch;margin:auto">${goals.slice(0,8).map(e=>esc(e.c+' '+e.x)).join(' · ')||'Danke fürs Mitfiebern'}</div></div>`],
-   [6,12,`<div><div class="t2 a1">Danke an unsere Partner</div>${wall}</div>`],
-   [12,16,sp?`<div style="width:100%;height:100%;display:grid;place-items:center">${spot}</div>`:`<div><div class="t1 a1" style="font-size:clamp(22px,5vw,52px)">Die Highlights</div><div class="t2 a2">sind gleich unter «Highlights» bereit</div><div class="t2 a3" style="color:#fff;letter-spacing:.2em">⚽ Tore · ⭐ Chancen · 🎬 Zeitlupe</div></div>`],
-   [16,20,`<div>${BEAR(90).replace('class="lg"','class="lg a1"')}<div class="t1 a2" style="margin-top:12px;font-size:clamp(22px,5vw,52px)">Bis zum nächsten <em>Spiel</em></div><div class="t2 a3">Probetraining? grizzlys.club</div></div>`]];
+   [0,5,`<div><div class="t2 a1">Schlusspfiff</div><div class="vs a2" style="margin:12px 0">${crest(g.h,54)}<span class="big1">${ST.h}:${ST.a}</span>${crest(g.a,54)}</div><div class="a3 small" style="opacity:.85;max-width:60ch;margin:auto">${goals.slice(0,8).map(e=>esc(e.c+' '+e.x)).join(' · ')||'Danke fürs Mitfiebern'}</div></div>`],
+   ...spots,
+   [13,17,`<div><div class="t1 a1" style="font-size:clamp(22px,5vw,52px)">Die Highlights</div><div class="t2 a2">sind gleich unter «Highlights» bereit</div><div class="t2 a3" style="color:#fff;letter-spacing:.2em">⚽ Tore · ⭐ Chancen · 🎬 Zeitlupe</div></div>`],
+   [17,20,`<div>${BEAR(90).replace('class="lg"','class="lg a1"')}<div class="t1 a2" style="margin-top:12px;font-size:clamp(22px,5vw,52px)">Bis zum nächsten <em>Spiel</em></div><div class="t2 a3">Probetraining? grizzlys.club</div></div>`]];
 }
 function adHTML(g,p){return`<div class="adv" data-adk="${p}${ST.adAt}"><div class="bg"></div><div class="stripe"></div>${adScenes(g,p).map(([f,t,h])=>`<div class="sc" data-f="${f}" data-t="${t}">${h}</div>`).join('')}<div class="grain"></div><div class="tag">WERBUNG · <span data-adl>${Math.ceil(adLeft())}</span></div><div class="bar" data-adb></div></div>`}
 function adTick(o){const e=AD-adLeft();o.querySelectorAll('.sc').forEach(x=>x.classList.toggle('on',e>=+x.dataset.f&&e<+x.dataset.t));
