@@ -274,6 +274,8 @@ input,select{min-height:48px;padding:10px 14px;border-radius:12px;border:1.5px s
 .v2 .spotw .t2{margin-bottom:2.4cqh!important}
 .v2 .names{font-size:min(3.6cqh,16px)}.v2 .vs{margin:2cqh 0 1cqh!important}
 @container (max-height:300px){.v2 .gl span:nth-child(n+3){display:none}.v2 .names{display:none}.v2 .chips span{padding:4px 9px;font-size:10px}.adv .tag{transform:scale(.8);transform-origin:0 0}}
+.cdel{margin-left:auto;background:none;border:0;color:#ff8a3d;cursor:pointer;font-size:13px;padding:0 4px;opacity:.7}.cdel:hover{opacity:1}#chat li{display:flex;gap:8px;align-items:baseline}
+.sndh{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);z-index:6;background:#ff6600;color:#111;border:0;border-radius:999px;padding:11px 18px;font:800 14px/1 Inter;box-shadow:0 10px 30px #0008;cursor:pointer;animation:rUp .4s}
 </style>
 </head>
 <body>
@@ -383,6 +385,7 @@ function snapshot(){return{...ST,el:clock(),ss:sSec(),ad:adLeft(),ban:ST.ban?{..
 function broadcast(){if(!ctrl()||!ST)return;if(ST.owner&&ST.owner!==DEV)return;if(room)room.emit('state',snapshot()).catch(()=>{});else if(sb)sbPush()}
 let actx=null;
 function unlockAudio(){try{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();if(actx.state=='suspended')actx.resume()}catch(e){}}
+window.addEventListener('hashchange',()=>{if(sbChan&&S.conn)sbChan.track({n:S.name.slice(0,30),at:now(),w:location.hash.slice(1,40)}).catch(()=>{})});
 document.addEventListener('pointerdown',()=>{if(S.fx)unlockAudio()},{once:true});
 function goalFx(){
   if(!S.fx)return;
@@ -469,14 +472,15 @@ async function onSession(session){
 async function sbJoin(){
   if(sbChan)return;
   sbChan=sb.channel('grizzlys-live',{config:{presence:{key:sbUid},broadcast:{self:false}}});
-  sbChan.on('presence',{event:'sync'},()=>{S.peers=Object.keys(sbChan.presenceState()).length})
+  sbChan.on('presence',{event:'sync'},()=>{const ps=sbChan.presenceState();S.peers=Object.keys(ps).length;S.online=Object.entries(ps).map(([k,v])=>({id:k,n:(v[0]&&v[0].n)||'Fan',w:(v[0]&&v[0].w)||''}));if(view()=='live'&&$('ulist'))paintUsers()})
+   .on('broadcast',{event:'chatclear'},()=>{chat.length=0;seen.clear();paintChat()})
    .on('broadcast',{event:'react'},({payload})=>{if(payload&&typeof payload.e=='string')burst(payload.e.slice(0,4))})
    .on('postgres_changes',{event:'*',schema:'public',table:'live_state'},p=>{const r=p.new;if(r&&r.id=='current'&&r.state)applyState(r.state);if(r&&r.id=='video')onVideo(r.state)})
    .on('postgres_changes',{event:'*',schema:'public',table:'votes'},()=>{if(ST&&ST.key)loadVotes(ST.key)})
    .on('postgres_changes',{event:'*',schema:'public',table:'tips'},()=>loadTips(S.gid))
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'chat'},p=>{const r=p.new;if(r)addChat(r)})
    .on('postgres_changes',{event:'DELETE',schema:'public',table:'chat'},p=>{const id=p.old&&p.old.id;const i=chat.findIndex(m=>m.id==id);if(i>=0){chat.splice(i,1);paintChat()}})
-   .subscribe(async st=>{S.conn=st==='SUBSCRIBED';paintConn();if(S.conn){try{await sbChan.track({n:S.name.slice(0,30),at:now()})}catch(e){}}});
+   .subscribe(async st=>{S.conn=st==='SUBSCRIBED';paintConn();if(S.conn){try{await sbChan.track({n:S.name.slice(0,30),at:now(),w:location.hash.slice(1,40)})}catch(e){}}});
   try{const {data}=await sb.from('live_state').select('state').eq('id','current').maybeSingle();if(data&&data.state&&(!ctrl()||!ST))applyState(data.state,true)}catch(e){}
   try{const {data}=await sb.from('chat').select('id,game_id,user_id,name,msg,created_at').order('id',{ascending:false}).limit(60);(data||[]).reverse().forEach(addChat)}catch(e){}
   loadExtras();loadTips();if(ST&&ST.key)loadVotes(ST.key);
@@ -500,6 +504,7 @@ async function doReset(k){
   const errs=[];
   if(k=='stream'||k=='all'){
     try{if(rec&&rec.state!='inactive'){rec.onstop=null;rec.stop()}}catch(e){}rec=null;
+    try{await unpublish()}catch(e){}
     if(cam.stream){cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null}
     $('cam').hidden=true;$('sheet').hidden=true;document.body.style.overflow='';
     ST=null;
@@ -507,10 +512,13 @@ async function doReset(k){
     if(sb){const {error}=await sb.from('live_state').upsert({id:'current',state:{reset:true,sentAt:now()},updated_at:new Date().toISOString()});if(error)errs.push('Stream')}
   }
   if(k=='chat'||k=='all'){
-    if(sb){const {error}=await sb.from('chat').delete().gt('id',0);if(error)errs.push('Chat')}
-    chat.length=0;seen.clear();
+    if(sb){const {error}=await sb.from('chat').delete().gte('id',0);if(error)errs.push('Chat ('+error.message+')');else{const {count}=await sb.from('chat').select('id',{count:'exact',head:true});if(count)errs.push('Chat: '+count+' Nachrichten blieben (Admin-Recht?)')}
+      if(sbChan)sbChan.send({type:'broadcast',event:'chatclear',payload:{}})}
+    chat.length=0;seen.clear();paintChat();
   }
-  if(k=='rep'||k=='all'){S.replays.forEach(r=>{try{if(r.src&&r.src.startsWith('blob:'))URL.revokeObjectURL(r.src)}catch(e){}});S.replays=[];S.recUrl=null}
+  if(k=='rep'||k=='all'){S.replays.forEach(r=>{try{if(r.src&&r.src.startsWith('blob:'))URL.revokeObjectURL(r.src)}catch(e){}});S.replays=[];S.recUrl=null;
+    if(sb){const {error}=await sb.from('games_played').delete().not('key','is',null);if(error)errs.push('Highlights ('+error.message+')');else S.shared=[];
+      try{for(let i=0;i<20;i++){const {data}=await sb.storage.from('clips').list('',{limit:100});if(!data||!data.length)break;const {error:e2}=await sb.storage.from('clips').remove(data.map(f=>f.name));if(e2){errs.push('Clips');break}}}catch(e){}}}
   toast(errs.length?'Nicht alles hat geklappt: '+errs.join(', '):'Erledigt.');
   rerender();
 }
@@ -618,8 +626,8 @@ function rHome(){
   ${ctrl()?`<section class="sec"><div class="sech"><h2 class="w">Verwaltung</h2><span class="small mut">nur für Admins</span></div>
    <div class="card" style="display:grid;gap:10px">
     <div class="row" style="justify-content:space-between"><div><b>Stream zurücksetzen</b><div class="small mut">Beendet den laufenden Stream bei allen und setzt Spielstand, Uhr und Ticker auf null.</div></div><button class="btn ghost" data-a="reset" data-t="stream">Zurücksetzen</button></div>
-    <div class="row" style="justify-content:space-between"><div><b>Chat leeren</b><div class="small mut">Löscht alle Chat-Nachrichten für alle.</div></div><button class="btn ghost" data-a="reset" data-t="chat">Chat löschen</button></div>
-    <div class="row" style="justify-content:space-between"><div><b>Highlights löschen</b><div class="small mut">Löscht alle Aufnahmen und Highlights auf diesem Gerät.</div></div><button class="btn ghost" data-a="reset" data-t="rep">Highlights löschen</button></div>
+    <div class="row" style="justify-content:space-between"><div><b>Chat leeren</b><div class="small mut">Löscht alle Chat-Nachrichten für alle. Einzelne löschst du im Chat mit ✕.</div></div><button class="btn ghost" data-a="reset" data-t="chat">Chat löschen</button></div>
+    <div class="row" style="justify-content:space-between"><div><b>Highlights löschen</b><div class="small mut">Löscht alle Highlights und Clips für alle. Einzelne löschst du unter «Highlights» mit 🗑.</div></div><button class="btn ghost" data-a="reset" data-t="rep">Highlights löschen</button></div>
     <div class="row" style="justify-content:space-between;padding-top:10px;border-top:1px solid #ffffff14"><div><b>Alles zurücksetzen</b><div class="small mut">Stream, Chat und Highlights auf einmal. Dein Konto bleibt.</div></div><button class="btn red" data-a="reset" data-t="all">Alles löschen</button></div>
    </div>
    <div class="cols" style="margin-top:14px">
@@ -632,12 +640,21 @@ function rHome(){
      <div style="display:grid;gap:6px">${S.spons.map(x=>`<div class="row" style="justify-content:space-between;border-top:1px solid #ffffff0d;padding-top:6px;flex-wrap:nowrap">${x.video?'🎞':`<img src="${esc(x.url)}" alt="" style="width:56px;height:36px;object-fit:contain;background:#fff;border-radius:6px">`}<span class="small" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.name)}</span><button class="btn ghost sm" data-a="sdel" data-t="${esc(x.name)}">Löschen</button></div>`).join('')||'<span class="small mut">Noch keine Clips.</span>'}</div></div>
     <div class="card" style="display:grid;gap:10px"><h3>🛡 Admins</h3><p class="small mut" style="margin:0">Die Person registriert sich zuerst auf der Seite. Danach hier die E-Mail eintragen. Der Admin-Code ist für alle derselbe.</p>
      <div class="row" style="flex-wrap:nowrap"><input id="aemail" type="email" placeholder="email@beispiel.ch" style="flex:1"><button class="btn red" data-a="aadd">＋</button></div><div id="alist" class="small mut">Wird geladen …</div></div>
+    <div class="card" style="display:grid;gap:10px;grid-column:1/-1"><div class="row" style="justify-content:space-between"><h3>👤 Nutzer</h3><input id="usearch" placeholder="Suchen …" style="max-width:220px"></div><div id="ulist" class="small mut">Wird geladen …</div></div>
     <div class="card" style="display:grid;gap:10px"><h3>📊 Statistik</h3><div id="stats" class="small mut">Wird geladen …</div></div>
    </div>
    </div></section>`:''}
   <p class="note">Spiele, Resultate und Sponsoren: grizzlys.club, Stand 30.11.2026. Die gestreamten Spiele (Heimspiele) sind ein Vorschlag.</p>`;
-  bindAdmin();paintPush();
+  bindAdmin();paintPush();if(ctrl())loadUsers();
 }
+async function loadUsers(){if(!sb||!ctrl())return;const {data,error}=await sb.rpc('admin_list_users');S.users=error?null:(data||[]);S.usersErr=error?error.message:'';paintUsers();
+  const q=$('usearch');if(q)q.oninput=()=>paintUsers()}
+function paintUsers(){const el=$('ulist');if(!el)return;const on=S.online||[],onIds=new Set(on.map(o=>o.id)),q=(($('usearch')||{}).value||'').toLowerCase();
+  const dt=x=>x?new Date(x).toLocaleString('de-CH',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'–';
+  if(!S.users){el.innerHTML=`<p style="margin:0">🟢 <b>${on.length} gerade online:</b> ${on.map(o=>esc(o.n)).join(', ')||'niemand'}</p><p style="margin:6px 0 0">Für die Liste aller Nutzer einmal <b>supabase/update-5.sql</b> im Supabase SQL Editor ausführen.${S.usersErr?' ('+esc(S.usersErr)+')':''}</p>`;return}
+  const L=S.users.filter(u=>!q||(u.name+' '+u.email).toLowerCase().includes(q)).sort((a,b)=>(onIds.has(b.id)-onIds.has(a.id))||new Date(b.created_at)-new Date(a.created_at));
+  el.innerHTML=`<p style="margin:0 0 8px"><b>${S.users.length}</b> registriert · 🟢 <b>${on.length}</b> gerade online</p><div style="overflow-x:auto"><table class="tbl"><thead><tr><th style="text-align:left">Name</th><th style="text-align:left">E-Mail</th><th>Registriert</th><th>Zuletzt angemeldet</th></tr></thead><tbody>
+  ${L.map(u=>{const o=on.find(x=>x.id==u.id);return`<tr><td style="text-align:left;white-space:nowrap">${o?'🟢 ':''}${esc(u.name||'')}${o&&/^watch/.test(o.w)?' <span class="mut">· 📺 schaut Stream</span>':''}</td><td style="text-align:left">${esc(u.email||'')}</td><td>${dt(u.created_at)}</td><td>${dt(u.last_sign_in_at)}</td></tr>`}).join('')}</tbody></table></div>`}
 function clampS(){return innerWidth<640?56:76}
 function clockLabel(){if(!ST)return'';const g=gameOf(ST.gid);if(ST.phase!='live')return{setup:'Gleich live',adIn:'Werbung',adOut:'Werbung',ended:'Final'}[ST.phase]||'';return ST.mode=='free'?mmss(clock()):ST.per==3?'Penaltys':PSH[ST.per]+' · '+mmss(clock())}
 function gameRow(g){
@@ -1033,7 +1050,7 @@ function paintWatch(){
 }
 function paintChat(){
   const c=$('chat');if(!c)return;
-  const list=chat.filter(m=>!m.g||m.g==S.gid);c.innerHTML=list.length?list.map(m=>`<li><span class="n" style="${m.me?'color:var(--red)':''}">${esc(names[m.u]||m.nick||'Fan')}${m.me?' (du)':''}</span><span>${esc(m.t)}</span></li>`).join(''):'<li class="mut">Noch keine Nachrichten. Schreib die erste!</li>';
+  const list=chat.filter(m=>!m.g||m.g==S.gid);c.innerHTML=list.length?list.map(m=>`<li><span class="n" style="${m.me?'color:var(--red)':''}">${esc(names[m.u]||m.nick||'Fan')}${m.me?' (du)':''}</span><span>${esc(m.t)}</span>${ctrl()&&m.id!=null?`<button class="cdel" data-a="cdel" data-i="${esc(String(m.id))}" aria-label="Nachricht löschen">✕</button>`:''}</li>`).join(''):'<li class="mut">Noch keine Nachrichten. Schreib die erste!</li>';
   c.scrollTop=c.scrollHeight;
 }
 function sendChat(t){
@@ -1043,7 +1060,15 @@ function sendChat(t){
   else{seen.add(id);chat.push({nick:S.name,t,me:true});paintChat()}
 }
 function burst(e){const f=$('fl');if(!f)return;const b=document.createElement('b');b.textContent=e;b.style.left=Math.random()*30+'px';f.appendChild(b);setTimeout(()=>b.remove(),2200)}
-function attach(v){if(!v)return;if(cam.stream){v.srcObject=cam.stream}else if(cam.url){v.srcObject=null;v.src=cam.url;v.loop=true}else if(v.id=='wv'&&remote.ms){v.srcObject=remote.ms}else return;if(v.id!='wv'||cam.stream||cam.url)v.muted=true;v.play().catch(()=>{})}
+function attach(v){if(!v)return;if(cam.stream){v.srcObject=cam.stream}else if(cam.url){v.srcObject=null;v.src=cam.url;v.loop=true}else if(v.id=='wv'&&remote.ms){v.srcObject=remote.ms}else return;if(v.id!='wv'||cam.stream||cam.url){v.muted=true;v.play().catch(()=>{});return}
+  /* Zuschauer: Ton automatisch an. Blockiert der Browser das, läuft das Bild stumm weiter und ein Knopf «Ton an» erscheint. */
+  v.muted=!!S.userMuted;v.play().then(()=>soundHint(false)).catch(()=>{v.muted=true;v.play().catch(()=>{});soundHint(true)})}
+function soundHint(show){const pl=$('pl');if(!pl)return;let h=$('sndh');if(!show){if(h)h.remove();syncMuteBtn();return}
+  if(!h){h=document.createElement('button');h.id='sndh';h.className='sndh';h.innerHTML='🔊 Tippen für Ton';h.onclick=e=>{e.stopPropagation();const w=$('wv');if(!w)return;S.userMuted=false;w.muted=false;w.play().catch(()=>{});
+    if(ST&&(ST.phase=='adIn'||ST.phase=='adOut')&&AD_V2_LIVE)sfxPlay(ST.phase,AD-adLeft());soundHint(false)};pl.appendChild(h)}syncMuteBtn()}
+function syncMuteBtn(){const w=$('wv'),b=document.querySelector('[data-a=mute]');if(w&&b)b.textContent=w.muted?'🔇 Ton aus':'🔊 Ton an'}
+/* erster Tipp irgendwo auf der Seite schaltet den Ton ein, falls der Browser ihn blockiert hat */
+document.addEventListener('pointerdown',()=>{const w=$('wv');if(w&&w.muted&&!S.userMuted&&!cam.stream&&$('sndh')){w.muted=false;w.play().catch(()=>{});soundHint(false)}},{capture:true});
 
 /* ---------- Kamera ---------- */
 async function startCam(){
@@ -1378,7 +1403,14 @@ function act(a,el){
    case'fs':{const pl=$('pl'),v=$('wv');try{if(document.fullscreenElement)document.exitFullscreen();else if(pl.requestFullscreen)pl.requestFullscreen();else if(v&&v.webkitEnterFullscreen&&!v.hidden)v.webkitEnterFullscreen();else toast('Vollbild geht hier nicht. Dreh das Handy quer.')}catch(e){}return}
    case'golive':{const g=gameOf(d.g);if(g&&!isLive(g)&&now()<startAt(g)){toast('Der Stream lässt sich erst ab '+fmtStart(g)+' starten (5 Minuten vor Anpfiff).');return}openCam(d.g);return}
    case'custom':customForm(d.kid,d.h,d.aw);return;
-   case'reset':{const T={stream:['Stream zurücksetzen?','Der laufende Stream endet bei allen Zuschauern. Spielstand, Uhr und Ticker werden gelöscht.'],chat:['Chat leeren?','Alle Chat-Nachrichten werden für alle gelöscht.'],rep:['Highlights löschen?','Alle Aufnahmen und Highlights auf diesem Gerät werden gelöscht.'],all:['Alles löschen?','Stream, Chat und Highlights werden gelöscht. Das lässt sich nicht rückgängig machen.']}[d.t];
+   case'cdel':{if(!ctrl()||!sb)return;const id=+d.i;sb.from('chat').delete().eq('id',id).then(({error})=>{if(error)toast('Löschen ging nicht: '+error.message);else{const i=chat.findIndex(m=>m.id==id);if(i>=0)chat.splice(i,1);paintChat()}});return}
+   case'rdel':{if(!ctrl())return;const r=allReps().find(x=>x.id==d.r);if(!r)return;
+     confirmBox('Highlight löschen?',`«${r.g.h} – ${r.g.a}» (${r.date}) mit allen Clips wird für alle gelöscht.`,async()=>{
+       let err='';if(r.shared&&sb){const {error}=await sb.from('games_played').delete().eq('key',r.key);if(error)err=error.message;
+         const files=[...new Set((r.ev||[]).flatMap(e=>e.clip||[]).map(u=>decodeURIComponent(String(u).split('/clips/')[1]||'')).filter(Boolean))];if(files.length)await sb.storage.from('clips').remove(files).catch(()=>{})}
+       if(!err){S.shared=S.shared.filter(x=>x.key!==r.key);S.replays=S.replays.filter(x=>x.id!==r.id&&x.key!==r.key)}
+       toast(err?'Löschen ging nicht: '+err:'Highlight gelöscht.');if(view()=='replay')location.hash='#replays';rerender()});return}
+   case'reset':{const T={stream:['Stream zurücksetzen?','Der laufende Stream endet bei allen Zuschauern. Spielstand, Uhr und Ticker werden gelöscht.'],chat:['Chat leeren?','Alle Chat-Nachrichten werden für alle gelöscht.'],rep:['Alle Highlights löschen?','Alle Highlights, Clips und Spiel-Resultate werden für alle gelöscht. Das kann man nicht rückgängig machen.'],all:['Alles löschen?','Stream, Chat und Highlights werden gelöscht. Das lässt sich nicht rückgängig machen.']}[d.t];
      if(T&&ctrl())confirmBox(T[0],T[1],()=>doReset(d.t));return}
    case'tgrp':S.tgrp=d.t;rTeams();return;
    case'msec':S.msec=d.t;rMehr();return;
@@ -1413,7 +1445,7 @@ function act(a,el){
   if(a=='install'){if(installEvt){installEvt.prompt();installEvt=null}else toast('Im Browser-Menü «Zum Startbildschirm hinzufügen» wählen.');return}
   if(a=='cal'){calModal(d.t);return}
   if(a=='copy'){try{navigator.clipboard.writeText(d.t);toast('Link kopiert.')}catch(e){toast(d.t)}return}
-  if(a=='mute'){const w=$('wv');if(w){w.muted=!w.muted;w.play().catch(()=>{});el.textContent=w.muted?'🔇 Ton aus':'🔊 Ton an';if(w.muted)sfxStop();else if(ST&&(ST.phase=='adIn'||ST.phase=='adOut')&&AD_V2_LIVE)sfxPlay(ST.phase,AD-adLeft())}return}
+  if(a=='mute'){const w=$('wv');if(w){w.muted=!w.muted;S.userMuted=w.muted;if(!w.muted)soundHint(false);w.play().catch(()=>{});el.textContent=w.muted?'🔇 Ton aus':'🔊 Ton an';if(w.muted)sfxStop();else if(ST&&(ST.phase=='adIn'||ST.phase=='adOut')&&AD_V2_LIVE)sfxPlay(ST.phase,AD-adLeft())}return}
   if(a=='tipsave'){const h=+$('th').value,aa=+$('ta').value;if(!sb||!sbUid||!(h>=0&&aa>=0)){toast('Bitte beide Zahlen eingeben.');return}
     sb.from('tips').upsert({game_key:d.k,name:S.name.slice(0,40),h:Math.min(50,h|0),a:Math.min(50,aa|0)}).then(({error})=>{toast(error?'Tipp konnte nicht gespeichert werden.':'Tipp gespeichert!');loadTips(S.gid)});return}
   if(a=='vote'){if(!sb||!sbUid)return;sb.from('votes').upsert({game_key:d.k,player:d.p.slice(0,60)}).then(({error})=>{toast(error?'Stimme konnte nicht gespeichert werden.':'Danke für deine Stimme!');loadVotes(d.k)});return}
@@ -1483,7 +1515,7 @@ function rReplays(){
   $('app').innerHTML=`<h1 class="w">Highlights</h1><p class="mut" style="margin:10px 0 22px;max-width:60ch">Nach jedem Livestream schneidet die KI automatisch alle Tore und guten Chancen zusammen, dazu eine kurze Zusammenfassung und das ganze Spiel.</p>
   ${R.length?`<div class="games">${R.map(r=>`<div class="scard"><div class="player" style="border-radius:14px;box-shadow:none"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice">${rinkSVG()}</svg><div class="ov"><div class="sb"><div>${esc(ab(r.g.h))}</div><div class="s">${r.h} : ${r.a}</div><div>${esc(ab(r.g.a))}</div></div></div></div>
    <div><h3>${esc(r.g.h)} – ${esc(r.g.a)}${r.test?' <span class="pill" style="background:#f0b43c;color:#111">TEST</span>':''}</h3><p class="small mut" style="margin:4px 0 0">${esc(r.date)} ·${r.src?' 🎥 Video ·':''} Highlights ${mmss(tot(clips(r,'hl')))} · Kurzfassung ${mmss(tot(clips(r,'sum')))}</p></div>
-   <div class="row"><button class="btn red sm" data-a="openrep" data-r="${esc(r.id)}" data-t="hl">Highlights</button><button class="btn sm" data-a="openrep" data-r="${esc(r.id)}" data-t="sum">Zusammenfassung</button><button class="btn ghost sm" data-a="openrep" data-r="${esc(r.id)}" data-t="full">Ganzes Spiel</button></div></div>`).join('')}</div>`
+   <div class="row">${ctrl()?`<button class="btn ghost sm" data-a="rdel" data-r="${esc(r.id)}" aria-label="Löschen" title="Löschen">🗑</button>`:''}<button class="btn red sm" data-a="openrep" data-r="${esc(r.id)}" data-t="hl">Highlights</button><button class="btn sm" data-a="openrep" data-r="${esc(r.id)}" data-t="sum">Zusammenfassung</button><button class="btn ghost sm" data-a="openrep" data-r="${esc(r.id)}" data-t="full">Ganzes Spiel</button></div></div>`).join('')}</div>`
   :`<div class="hero" style="text-align:center"><div style="font-size:44px">🎬</div><h2 class="w" style="margin-top:8px">Noch keine Highlights</h2><p class="mut" style="max-width:46ch;margin:10px auto 20px">Sobald ein Livestream beendet ist, erscheint das Spiel hier – fertig geschnitten.</p><button class="btn white" data-a="watch" data-g="${nextStream().id}">Zum nächsten Stream</button></div>`}
   ${(()=>{const lb=leaderboard(),ts=topscorers();return(lb.length||ts.length)?`<section class="sec cols">${lb.length?`<div><h2 class="w" style="margin-bottom:14px">Tipp-Rangliste</h2><div class="card" style="padding:6px 10px"><table class="tbl"><thead><tr><th>#</th><th style="text-align:left">Name</th><th>Tipps</th><th>Exakt</th><th>Pt</th></tr></thead><tbody>${lb.map((o,i)=>`<tr class="${o.me?'gr':''}"><td>${i+1}</td><td style="text-align:left">${esc(o.name)}${o.me?' (du)':''}</td><td>${o.n}</td><td>${o.ex}</td><td><b>${o.p}</b></td></tr>`).join('')}</tbody></table></div></div>`:''}
    ${ts.length?`<div><h2 class="w" style="margin-bottom:14px">Topskorer</h2><div style="display:grid;gap:12px">${ts.map(t=>`<div class="card"><h3>${esc(t.team)}</h3><div style="display:grid;gap:6px;margin-top:8px">${t.list.map(([n,c],i)=>`<div class="row" style="justify-content:space-between"><span>${i+1}. ${esc(n)}</span><b>${c} ${c==1?'Tor':'Tore'}</b></div>`).join('')}</div></div>`).join('')}</div></div>`:''}</section>`:''})()}`;
