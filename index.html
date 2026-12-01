@@ -133,6 +133,8 @@ input,select{min-height:48px;padding:10px 14px;border-radius:12px;border:1.5px s
 .camtop{position:absolute;top:calc(12px + var(--st));right:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
 .camtop span{background:#000b;backdrop-filter:blur(6px);padding:7px 11px;border-radius:999px;font-size:14px;font-weight:700;white-space:nowrap}
 .camtop .lv{background:var(--red)}
+.cam .banner{bottom:auto;top:32%}.cam .sb{top:calc(12px + var(--st))}
+@media(max-width:600px){.camtop{top:calc(60px + var(--st));right:auto;left:12px;justify-content:flex-start}.cam .pens{top:calc(104px + var(--st))}}
 .cambar{position:absolute;left:0;right:0;bottom:0;padding:16px 12px calc(12px + var(--sb));background:linear-gradient(transparent,#000e 35%);display:grid;gap:8px}
 .cb{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}
 .cb .btn{min-height:56px;border-radius:16px;background:#ffffffeb;color:#000;font-size:15px;padding:6px 8px;text-align:center}
@@ -398,20 +400,20 @@ function rLogin(){
 }
 
 /* ---------- Start ---------- */
-function cdParts(g){const s=Math.max(0,(new Date(g.d)-now())/1000-120);return[Math.floor(s/86400),(s%86400)/3600,(s%3600)/60,s%60]}
+function cdParts(g){const s=Math.max(0,(new Date(g.d)-now())/1000);return[Math.floor(s/86400),(s%86400)/3600,(s%3600)/60,s%60]}
 const cdHTML=g=>cdParts(g).map((v,i)=>`<div><b class="w">${two(v)}</b><span>${['Tage','Stunden','Minuten','Sekunden'][i]}</span></div>`).join('');
 function heroGame(){const lg=ST&&gameOf(ST.gid);return lg&&isLive(lg)?lg:nextStream()}
 function rHome(){
   const g=heroGame(),live=isLive(g),streams=GAMES.filter(x=>x.stream);
   const form=RESULTS.slice(0,6).map(r=>{const gh=isG(r[1]),a=gh?r[3]:r[4],b=gh?r[4]:r[3];return a>b?'w':a<b?'l':'d'});
   $('app').innerHTML=`<section class="hero">
-   <div class="mtop">${live?'<span class="pill live">LIVE</span>':'<span class="pill">Nächster Livestream</span>'}<span>${esc(dDay(g.d))} · ${esc(dTime(g.d))} Uhr</span><span class="mut">·</span><span>${esc(g.lg||'')}</span></div>
+   <div class="mtop">${live?'<span class="pill live">LIVE</span>':'<span class="pill">Nächster Livestream</span>'}${g.test?'<span class="pill" style="background:#f0b43c;color:#111">TEST</span>':''}<span>${esc(dDay(g.d))} · ${esc(dTime(g.d))} Uhr</span><span class="mut">·</span><span>${esc(g.lg||'')}</span></div>
    <div class="match"><div class="team w">${crest(g.h,clampS())}<span>${esc(g.h)}</span></div>
     ${live?`<div class="score w" id="hs">${ST.h}:${ST.a}<small id="hc">${clockLabel()}</small></div>`:'<div class="vs w">VS</div>'}
     <div class="team r w">${crest(g.a,clampS())}<span>${esc(g.a)}</span></div></div>
-   <div class="hfoot"><div>${live?`<div class="mut small">Jetzt live – ${S.peers||1} schauen zu</div>`:`<div class="cd" data-cd="${esc(g.id)}">${cdHTML(g)}</div><div class="mut small" style="margin-top:6px">bis Streamstart · 2 Minuten vor Anpfiff · 📍 ${esc(g.v||'')}</div>`}</div>
-    <div class="row"><button class="btn ${live?'red':'white'}" data-a="watch" data-g="${esc(g.id)}">${live?'▶ Jetzt schauen':'Zur Stream-Seite'}</button>${ctrl()?`<button class="btn ghost" data-a="golive" data-g="${esc(g.id)}">📹 ${live?'Kamera-Pult':'Livestream starten'}</button>`:''}</div></div></section>
-  <section class="sec"><div class="sech"><h2 class="w">Livestreams</h2>${ctrl()?'<button class="btn ghost sm" data-a="custom">＋ Eigenes Spiel streamen</button>':''}</div>
+   <div class="hfoot"><div>${live?`<div class="mut small">Jetzt live – ${S.peers||1} schauen zu</div>`:`<div class="cd" data-cd="${esc(g.id)}">${cdHTML(g)}</div><div class="mut small" style="margin-top:6px">bis Anpfiff · Stream ab 5 Minuten vorher · 📍 ${esc(g.v||'')}</div>`}</div>
+    <div class="row"><button class="btn ${live?'red':'white'}" data-a="watch" data-g="${esc(g.id)}">${live?'▶ Jetzt schauen':'Zur Stream-Seite'}</button>${ctrl()?liveBtn(g,'ghost'):''}</div></div></section>
+  <section class="sec"><div class="sech"><h2 class="w">Livestreams</h2>${ctrl()?'<div class="row"><button class="btn ghost sm" data-a="teststream">🧪 Teststream</button><button class="btn ghost sm" data-a="custom">＋ Eigenes Spiel streamen</button></div>':''}</div>
    <div class="rail">${streams.map(x=>`<div class="scard"><div class="row" style="justify-content:space-between"><span class="small mut">${esc(dDay(x.d))} · ${esc(dTime(x.d))}</span>${isLive(x)?'<span class="pill live">LIVE</span>':'<span class="pill">📺 HD</span>'}</div>
     <div class="t">${crest(x.h,36)}<span>${esc(x.h)}</span></div><div class="t">${crest(x.a,36)}<span>${esc(x.a)}</span></div>
     <div class="row" style="justify-content:space-between"><span class="small mut">${esc(x.lg)}</span><button class="btn sm ${isLive(x)?'red':''}" data-a="watch" data-g="${x.id}">${isLive(x)?'Schauen':'Öffnen'}</button></div></div>`).join('')}</div></section>
@@ -479,7 +481,7 @@ function kidsHTML(){
       ${days[d].map(g=>{const done=g.th!=null&&g.tg!=null,gh=isG(g.home),ga=isG(g.away);let k='';if(done&&(gh||ga)){const a=gh?g.th:g.tg,b=gh?g.tg:g.th;k=a>b?'w':a<b?'l':'d'}
         return`<div class="li"><div class="d">${esc(String(g.t).slice(11,16))}<small>${g.platz?'Platz '+(+g.platz):esc(g.label||'')}</small></div>
         <div><div class="m row" style="gap:8px">${kcrest(g.home,g.hl,22)}<span class="${gh?'gb':''}">${esc(gName(g.home))}</span><span class="mut">–</span>${kcrest(g.away,g.al,22)}<span class="${ga?'gb':''}">${esc(gName(g.away))}</span></div><div class="x">${esc(g.comp)}${g.label?' · '+esc(g.label):''}</div></div>
-        ${done?`<span class="res ${k}">${+g.th}:${+g.tg}</span>`:(ctrl()&&(gh||ga)?`<button class="btn sm" data-a="custom" data-kid="${esc(g.comp)}" data-h="${esc(gName(g.home))}" data-aw="${esc(gName(g.away))}">📹 Streamen</button>`:'<span class="pill">offen</span>')}</div>`}).join('')}</div></div>`).join(''):'<p class="mut" style="margin-top:18px">Keine Spiele für diese Auswahl.</p>';
+        ${done?`<span class="res ${k}">${+g.th}:${+g.tg}</span>`:(ctrl()&&(gh||ga)?(now()<kidStart(g)?`<button class="btn sm ghost" disabled data-start="${kidStart(g)}">📹 ab ${esc(new Date(kidStart(g)).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'}))}</button>`:`<button class="btn sm" data-a="custom" data-kid="${esc(g.comp)}" data-h="${esc(gName(g.home))}" data-aw="${esc(gName(g.away))}">📹 Streamen</button>`):'<span class="pill">offen</span>')}</div>`}).join('')}</div></div>`).join(''):'<p class="mut" style="margin-top:18px">Keine Spiele für diese Auswahl.</p>';
   }
   return`<div class="row" style="margin-top:18px;justify-content:space-between"><div class="seg">${stufen.map(x=>`<button data-a="stufe" data-t="${esc(x)}" class="${x==S.stufe?'on':''}">${esc(x)}</button>`).join('')}</div>
    <div class="seg"><button data-a="kview" data-t="spiele" class="${kv=='spiele'?'on':''}">Spiele</button><button data-a="kview" data-t="tabelle" class="${kv=='tabelle'?'on':''}">Tabellen</button></div></div>
@@ -488,6 +490,19 @@ function kidsHTML(){
 }
 document.addEventListener('change',e=>{if(e.target.id=='kteam'){S.kteam=e.target.value;rPlan()}});
 
+
+/* ---------- Stream erst 5 Minuten vor Anpfiff ---------- */
+const START_MIN=5;
+function startAt(g){return g&&g.d&&!g.test&&!String(g.id).startsWith('c')?new Date(g.d).getTime()-START_MIN*60e3:0}
+function kidStart(g){const t=new Date(String(g.t).replace(' ','T')).getTime();return isNaN(t)?0:t-START_MIN*60e3}
+function fmtStart(g){const t=new Date(startAt(g)),same=t.toDateString()==new Date().toDateString();return(same?'':t.toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'2-digit'})+', ')+t.toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'})+' Uhr'}
+function liveBtn(g,cls){
+  if(isLive(g))return`<button class="btn ${cls}" data-a="golive" data-g="${esc(g.id)}">📹 Kamera-Pult öffnen</button>`;
+  const t=startAt(g);
+  if(now()<t)return`<button class="btn ghost" disabled data-start="${t}" title="Start 5 Minuten vor Anpfiff">📹 Start ab ${esc(fmtStart(g))}</button>`;
+  return`<button class="btn ${cls}" data-a="golive" data-g="${esc(g.id)}">📹 Livestream starten</button>`;
+}
+function toast(t){let el=$('toast');if(!el){el=document.createElement('div');el.id='toast';el.style.cssText='position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:80;background:#fff;color:#111;padding:12px 18px;border-radius:14px;font-weight:600;box-shadow:0 10px 30px #0008;max-width:min(92vw,460px);text-align:center';document.body.appendChild(el)}el.textContent=t;el.hidden=false;clearTimeout(el._t);el._t=setTimeout(()=>el.hidden=true,3500)}
 /* ---------- Player ---------- */
 function rinkSVG(){
   const d=[[30,40,'#a26a3e',40,10],[45,60,'#a26a3e',-30,-20],[60,35,'#a26a3e',20,25],[55,50,'#eee',-35,15],[70,62,'#eee',25,-30],[40,30,'#eee',30,30]];
@@ -509,12 +524,12 @@ function overlay(g){
   if(!ST||ST.gid!=g.id){const[d,h,m,s]=cdParts(g);
     return`<div class="scr pre"><div><div class="small" style="color:#e1d6cb;font-weight:600">${esc(dDay(g.d))} · Anpfiff ${esc(dTime(g.d))}</div>
      <div class="row w" style="justify-content:center;gap:clamp(14px,4vw,40px);margin:16px 0;font-size:clamp(16px,2.6vw,26px)">${crest(g.h,52)}<span class="mut">VS</span>${crest(g.a,52)}</div>
-     <div class="big w">${d?d+'T ':''}${two(h)}:${two(m)}:${two(s)}</div><div class="small" style="opacity:.75;margin-top:8px">bis der Stream startet</div></div></div>`}
+     <div class="big w">${d?d+'T ':''}${two(h)}:${two(m)}:${two(s)}</div><div class="small" style="opacity:.75;margin-top:8px">bis Anpfiff · der Stream startet kurz vorher</div></div></div>`}
   const p=ST.phase;
   if(p=='setup')return`<div class="scr pre"><div><div class="big w" style="font-size:clamp(26px,5vw,52px)">Gleich geht's los</div><p style="margin:10px 0 0;color:#e1d6cb">Die Kamera wird eingerichtet. Bleib dran.</p></div></div>`;
   if(p=='adIn'||p=='adOut'){const l=adLeft();return`<div class="scr ad"><div><div class="small" style="font-weight:800;opacity:.55">WERBUNG · ${Math.ceil(l)}</div><div class="big w">Euer Spot hier</div><p style="margin:8px 0 0;font-weight:600">${p=='adIn'?'Intro-Clip, den wir zusammen machen':'Outro-Clip · Danke fürs Zuschauen'}</p></div><div class="prog"><i style="width:${100-l/AD*100}%"></i></div></div>`}
   if(p=='ended')return`<div class="scr end"><div><div class="small mut">FINAL</div><div class="big w">${ST.h} : ${ST.a}</div><p style="margin:10px 0">${esc(g.h)} – ${esc(g.a)}</p><p>${ST.saved?'✅ KI-Highlights sind bereit':'🤖 KI schneidet Tore und Chancen …'}</p>${ST.saved&&S.replays[0]?`<button class="btn red" data-a="openrep" data-r="${esc(S.replays[0].id)}">Highlights ansehen</button>`:''}</div></div>`;
-  return sbHTML(g)+`<div class="stat"><span class="lv">● LIVE</span>${room?`<span>👁 ${S.peers||1}</span>`:''}</div><div class="bug">${BEAR(30)}</div>`;
+  return sbHTML(g)+`<div class="stat">${g.test?'<span style="background:#f0b43c;color:#111">TEST</span>':''}<span class="lv">● LIVE</span>${room||sb?`<span>👁 ${S.peers||1}</span>`:''}</div><div class="bug">${BEAR(30)}</div>`;
 }
 
 /* ---------- Stream-Seite ---------- */
@@ -523,7 +538,7 @@ function rWatch(){
   const live=isLive(g);
   $('app').innerHTML=`<div class="row" style="justify-content:space-between;align-items:end"><div><div class="mtop">${live?'<span class="pill live">LIVE</span>':'<span class="pill">📺 Livestream</span>'}<span>${esc(dDay(g.d))} · ${esc(dTime(g.d))}</span><span class="mut">${esc(g.lg||'')}</span></div>
    <h1 class="w" style="margin-top:10px;font-size:clamp(26px,4vw,44px)">${esc(g.h)} – ${esc(g.a)}</h1></div>
-   ${ctrl()?`<button class="btn red" data-a="golive" data-g="${esc(g.id)}">📹 ${live?'Kamera-Pult öffnen':'Livestream starten'}</button>`:''}</div>
+   ${ctrl()?liveBtn(g,'red'):''}</div>
   <div class="wgrid"><div><div class="player" id="pl"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice">${rinkSVG()}</svg><video id="wv" playsinline muted autoplay hidden></video><div class="ov" id="wov"></div><div class="floats" id="fl"></div></div>
     <div class="row" style="justify-content:space-between;margin-top:14px"><div class="react">${['🔥','👏','🐻','😱','🥅'].map(e=>`<button data-a="react" data-e="${e}" aria-label="Reaktion ${e}">${e}</button>`).join('')}</div><span id="conn" class="conn"></span></div></div>
    <div style="display:grid;gap:14px;align-content:start">
@@ -584,8 +599,9 @@ function renderCamMsg(){
 function paintCam(){
   if($('cam').hidden||!ST)return;
   const g=gameOf(ST.gid),p=ST.phase;
-  const st=p=='setup'?'<span>Vorschau · noch nicht live</span>':p=='adIn'||p=='adOut'?`<span class="lv">Zuschauer sehen Werbung · ${Math.ceil(adLeft())}</span>`:p=='live'?`<span class="lv">● LIVE ${mmss(sSec())}</span>${room?`<span>👁 ${S.peers||1}</span>`:''}`:'<span>Beendet</span>';
-  $('camOv').innerHTML=(p=='live'?sbHTML(g):`<div class="sb"><div>${esc(ab(g.h))}</div><div class="s">${ST.h} : ${ST.a}</div><div>${esc(ab(g.a))}</div></div>`)+`<div class="camtop">${st}${p!='ended'?'<button class="btn sm" style="background:#000b" data-a="sheet" aria-label="Mehr">⋯</button>':''}</div>`;
+  const st=p=='setup'?'<span>Vorschau · noch nicht live</span>':p=='adIn'||p=='adOut'?`<span class="lv">Zuschauer sehen Werbung · ${Math.ceil(adLeft())}</span>`:p=='live'?`<span class="lv">● LIVE ${mmss(sSec())}</span>${room||sb?`<span>👁 ${S.peers||1}</span>`:''}`:'<span>Beendet</span>';
+  const tb=g&&g.test?'<span style="background:#f0b43c;color:#111">TEST</span>':'';
+  $('camOv').innerHTML=(p=='live'?sbHTML(g):`<div class="sb"><div>${esc(ab(g.h))}</div><div class="s">${ST.h} : ${ST.a}</div><div>${esc(ab(g.a))}</div></div>`)+`<div class="camtop">${tb}${st}${p!='ended'?'<button class="btn sm" style="background:#000b" data-a="sheet" aria-label="Mehr">⋯</button>':''}</div>`;
 }
 function renderCamBar(){
   if(!ST)return;const g=gameOf(ST.gid),p=ST.phase,H=esc(ab(g.h)),A=esc(ab(g.a)),free=ST.mode=='free';
@@ -641,8 +657,11 @@ function act(a,el){
   switch(a){
    case'logout':if(sb){sb.auth.signOut();return}S.name='';S.admin=false;go('login');return;
    case'watch':S.gid=d.g;go('watch');return;
-   case'golive':openCam(d.g);return;
+   case'golive':{const g=gameOf(d.g);if(g&&!isLive(g)&&now()<startAt(g)){toast('Der Stream lässt sich erst ab '+fmtStart(g)+' starten (5 Minuten vor Anpfiff).');return}openCam(d.g);return}
    case'custom':customForm(d.kid,d.h,d.aw);return;
+   case'teststream':{if(ST&&isLive(gameOf(ST.gid))&&!(ST.custom&&ST.custom.test)){toast('Es läuft gerade ein echter Stream. Beende ihn zuerst.');return}
+     const tg={id:'test',d:new Date(now()+60e3).toISOString(),h:'Grizzlys',a:'Testgegner',lg:'Teststream',v:'Nur zum Ausprobieren',stream:1,mode:'halves',test:true};
+     if(!(ST&&ST.gid=='test'&&isLive(tg)))ST=null;openCam('test',tg);return}
    case'stufe':S.stufe=d.t;S.kteam='g';rPlan();return;
    case'kview':S.kview=d.t;rPlan();return;
    case'modalx':$('modal').hidden=true;return;
@@ -697,6 +716,7 @@ setInterval(()=>{
   if(v=='watch')paintWatch();
   if(v=='live'){document.querySelectorAll('[data-cd]').forEach(el=>{const g=gameOf(el.dataset.cd);if(g)el.innerHTML=cdHTML(g)});const hs=$('hs');if(hs&&ST){hs.firstChild.nodeValue=ST.h+':'+ST.a;$('hc').textContent=clockLabel()}}
   if(v=='replay'&&S.sim)tickSim(.25);
+  if(ctrl()&&$('cam').hidden){const b=document.querySelector('[data-start]');if(b&&+b.dataset.start<=now())rerender()}
 },250);
 
 /* ---------- Highlights ---------- */
