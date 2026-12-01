@@ -31,6 +31,19 @@ async function isAdmin(user, env) {
   });
   return r.ok && (await r.json()) === true;
 }
+// LiveKit-Zugangsschlüssel (JWT, HS256) – ohne Bibliothek
+const b64url = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function lkToken(env, identity, name, canPublish) {
+  const now = Math.floor(Date.now() / 1000), te = new TextEncoder();
+  const head = b64url(te.encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' })));
+  const body = b64url(te.encode(JSON.stringify({
+    iss: env.LK_API_KEY, sub: identity, name, nbf: now - 10, exp: now + 6 * 3600,
+    video: { room: 'grizzlys-live', roomJoin: true, canPublish, canSubscribe: true, canPublishData: false }
+  })));
+  const key = await crypto.subtle.importKey('raw', te.encode(env.LK_API_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, te.encode(head + '.' + body));
+  return head + '.' + body + '.' + b64url(sig);
+}
 async function sfu(env, path, method, body) {
   const r = await fetch(SFU + env.CF_APP_ID + path, {
     method, headers: { authorization: 'Bearer ' + env.CF_APP_SECRET, 'content-type': 'application/json' },
@@ -45,7 +58,7 @@ export default {
     const h = cors(req), url = new URL(req.url), p = url.pathname;
     if (req.method === 'OPTIONS') return new Response(null, { headers: h });
     try {
-      if (p === '/' ) return json({ ok: true, service: 'grizzlys-live', r2: !!env.REPLAYS, push: !!env.VAPID_PUBLIC }, 200, h);
+      if (p === '/' ) return json({ ok: true, service: 'grizzlys-live', r2: !!env.REPLAYS, push: !!env.VAPID_PUBLIC, video: !!env.LK_URL }, 200, h);
 
       // Aufnahmen abspielen (mit Spulen über Range-Requests)
       if (p.startsWith('/replay/') && (req.method === 'GET' || req.method === 'HEAD')) {
@@ -68,6 +81,15 @@ export default {
       const user = await getUser(req, env);
       if (!user) return json({ error: 'Bitte anmelden' }, 401, h);
 
+      if (p === '/lk/token' && req.method === 'POST') {
+        if (!env.LK_URL || !env.LK_API_KEY || !env.LK_API_SECRET) return json({ error: 'Video ist nicht eingerichtet' }, 501, h);
+        const b = await req.json().catch(() => ({}));
+        const pub = !!b.publish && (await isAdmin(user, env));
+        if (b.publish && !pub) return json({ error: 'Nur Admins dürfen senden' }, 403, h);
+        const id = (pub ? 'cam-' : 'fan-') + user.id.slice(0, 8) + '-' + Math.random().toString(36).slice(2, 7);
+        const name = String((user.user_metadata && user.user_metadata.name) || 'Fan').slice(0, 40);
+        return json({ url: env.LK_URL, token: await lkToken(env, id, name, pub) }, 200, h);
+      }
       if (p === '/sfu/session' && req.method === 'POST') {
         const r = await sfu(env, '/sessions/new', 'POST');
         return json(r.data, r.status, h);

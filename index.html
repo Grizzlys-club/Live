@@ -871,9 +871,29 @@ async function cfApi(path,method,body){
   const j=await r.json().catch(()=>({}));if(!r.ok||j.errorCode||j.error)throw new Error(j.errorDescription||j.error||('HTTP '+r.status));return j;
 }
 const ICE=[{urls:'stun:stun.cloudflare.com:3478'}];
+let LK=null;
+function loadLK(){if(window.LivekitClient)return Promise.resolve(window.LivekitClient);if(LK)return LK;
+  LK=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js';sc.onload=()=>window.LivekitClient?res(window.LivekitClient):rej(new Error('LiveKit'));sc.onerror=()=>{LK=null;rej(new Error('LiveKit konnte nicht geladen werden'))};document.head.appendChild(sc)});return LK}
+async function lkPublish(){
+  const L=await loadLK(),tk=await cfApi('/lk/token','POST',{publish:true});
+  const room=new L.Room({dynacast:true});await room.connect(tk.url,tk.token);
+  for(const tr of cam.stream.getTracks())await room.localParticipant.publishTrack(tr,tr.kind=='video'?{simulcast:true,videoEncoding:{maxBitrate:1200000,maxFramerate:30}}:{});
+  pub.room=room;pub.busy=false;
+  room.on(L.RoomEvent.Disconnected,()=>{if(pub&&pub.room===room){pub=null;toast('Video-Verbindung unterbrochen. Es wird neu verbunden …')}});
+  await sb.from('live_state').upsert({id:'video',state:{on:true,lk:1,s:'lk-'+now().toString(36),t:[],gid:ST?ST.gid:'',sentAt:now()},updated_at:new Date().toISOString()});
+  toast('Video ist live bei allen Zuschauern.');
+}
+async function lkPull(v){
+  const L=await loadLK(),tk=await cfApi('/lk/token','POST',{publish:false});
+  const room=new L.Room({adaptiveStream:true});remote.room=room;const ms=new MediaStream();remote.ms=ms;
+  room.on(L.RoomEvent.TrackSubscribed,track=>{ms.addTrack(track.mediaStreamTrack);const w=$('wv');if(w){w.srcObject=ms;w.play().catch(()=>{})}});
+  room.on(L.RoomEvent.TrackUnsubscribed,track=>{try{ms.removeTrack(track.mediaStreamTrack)}catch(e){}});
+  await room.connect(tk.url,tk.token);
+}
 async function publish(){
   if(pub||!CFG.worker||!sb||!cam.stream)return;
   pub={pc:null,busy:true};
+  if(CFG.lk){try{await lkPublish()}catch(e){console.warn(e);toast(/limit|quota|429/i.test(e.message)?'Das Gratis-Video-Kontingent für diesen Monat ist aufgebraucht. Spielstand und Ticker laufen weiter.':'Video konnte nicht gesendet werden: '+e.message);pub={failed:1};setTimeout(()=>{if(pub&&pub.failed)pub=null},30000)}return}
   try{
     const pc=new RTCPeerConnection({iceServers:ICE,bundlePolicy:'max-bundle'});pub.pc=pc;
     const s=await cfApi('/sfu/session','POST');
@@ -890,16 +910,17 @@ async function publish(){
 }
 async function unpublish(){
   if(!pub)return;const p=pub;pub=null;
-  try{p.pc&&p.pc.close()}catch(e){}
+  try{p.pc&&p.pc.close()}catch(e){}try{p.room&&p.room.disconnect()}catch(e){}
   if(sb)try{await sb.from('live_state').upsert({id:'video',state:{on:false,sentAt:now()},updated_at:new Date().toISOString()})}catch(e){}
 }
 function onVideo(v){S.video=v&&typeof v=='object'?v:null;syncPull()}
-function closePull(){try{remote.pc&&remote.pc.close()}catch(e){}remote={pc:null,ms:null,key:''};const w=$('wv');if(w&&!cam.stream&&!cam.url){w.srcObject=null}}
+function closePull(){try{remote.pc&&remote.pc.close()}catch(e){}try{remote.room&&remote.room.disconnect()}catch(e){}remote={pc:null,ms:null,key:'',room:null};const w=$('wv');if(w&&!cam.stream&&!cam.url){w.srcObject=null}}
 async function syncPull(){
   const v=S.video;
-  if(cam.stream||!CFG.worker||!sb||!sbUid||!v||!v.on||!Array.isArray(v.t)||!v.s){if(remote.pc)closePull();return}
+  if(cam.stream||!CFG.worker||!sb||!sbUid||!v||!v.on||!v.s||(!v.lk&&!Array.isArray(v.t))){if(remote.pc||remote.room)closePull();return}
   if(remote.key===v.s)return;
   closePull();remote.key=v.s;
+  if(v.lk){try{await lkPull(v)}catch(e){console.warn(e);remote.key='';setTimeout(syncPull,8000)}return}
   try{
     const pc=new RTCPeerConnection({iceServers:ICE,bundlePolicy:'max-bundle'});remote.pc=pc;const ms=new MediaStream();remote.ms=ms;
     pc.ontrack=e=>{ms.addTrack(e.track);const w=$('wv');if(w){w.srcObject=ms;w.play().catch(()=>{})}};
@@ -911,6 +932,33 @@ async function syncPull(){
       await cfApi('/sfu/renegotiate','PUT',{session:s.sessionId,sessionDescription:{type:'answer',sdp:pc.localDescription.sdp}});
     }
   }catch(e){console.warn(e);remote.key='';setTimeout(syncPull,5000)}
+}
+/* Highlight-Clips: 20-Sekunden-Abschnitte, nur bei Tor/Chance hochgeladen */
+let seg={rec:null,list:[],want:[],timer:null};
+function segStart(){
+  if(!cam.stream||!window.MediaRecorder||!sb)return;segStop();
+  const next=()=>{
+    if(!cam.stream||!ST||ST.phase!='live'){seg.rec=null;return}
+    let r;try{r=new MediaRecorder(cam.stream,{videoBitsPerSecond:900000,audioBitsPerSecond:48000})}catch(e){try{r=new MediaRecorder(cam.stream)}catch(x){return}}
+    const parts=[],t0=sSec();r.ondataavailable=e=>e.data.size&&parts.push(e.data);
+    r.onstop=()=>{seg.list.push({t0,t1:sSec(),blob:new Blob(parts,{type:r.mimeType||'video/webm'})});if(seg.list.length>3)seg.list.shift();segFlush()};
+    seg.rec=r;r.start();seg.timer=setTimeout(()=>{try{r.state!='inactive'&&r.stop()}catch(e){}next()},20000);
+  };next();
+}
+function segStop(){clearTimeout(seg.timer);try{seg.rec&&seg.rec.state!='inactive'&&seg.rec.stop()}catch(e){}seg.rec=null}
+function segMark(ev){if(seg.rec||seg.list.length)seg.want.push({ev,t:ev.t,until:ev.t+8})}
+async function segFlush(){
+  const done=[];
+  for(const w of seg.want){
+    const last=seg.list[seg.list.length-1];if(!last||(last.t1<w.until&&seg.rec))continue;
+    const parts=seg.list.filter(x=>x.t1>=w.t-12&&x.t0<=w.until).slice(-2);if(!parts.length){done.push(w);continue}
+    const urls=[];
+    for(const x of parts){const name=(ST&&ST.key||'clip').replace(/[^a-z0-9-]/gi,'').toLowerCase().slice(0,40)+'-'+Math.round(x.t0)+'-'+now().toString(36)+'.webm';
+      const {error}=await sb.storage.from('clips').upload(name,x.blob,{contentType:'video/webm',upsert:true});if(!error)urls.push(sb.storage.from('clips').getPublicUrl(name).data.publicUrl)}
+    if(urls.length){w.ev.clip=urls;saveGame(false)}
+    done.push(w);
+  }
+  seg.want=seg.want.filter(w=>!done.includes(w));
 }
 /* Aufnahme hochladen (in Teilen von 20 MB) */
 async function uploadRec(blob,key){
@@ -1030,7 +1078,7 @@ function calModal(team){
 /* ---------- Aufnahme & Highlights ---------- */
 function startRec(){chunks=[];rec=null;if(!cam.stream||!window.MediaRecorder)return;
   try{try{rec=new MediaRecorder(cam.stream,{videoBitsPerSecond:1200000,audioBitsPerSecond:64000})}catch(x){rec=new MediaRecorder(cam.stream)}rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);rec.onstop=()=>{S.recBlob=new Blob(chunks,{type:rec.mimeType||'video/webm'});S.recUrl=URL.createObjectURL(S.recBlob);rec=null;finishCut()};rec.start(1000)}catch(e){rec=null}}
-function stopRec(){S.recUrl=null;S.recBlob=null;if(rec&&rec.state!='inactive')rec.stop();else setTimeout(finishCut,0)}
+function stopRec(){segStop();S.recUrl=null;S.recBlob=null;if(rec&&rec.state!='inactive')rec.stop();else setTimeout(finishCut,0)}
 function finishCut(){unpublish();setTimeout(()=>{if(!ST)return;addReplay(S.recUrl||cam.url||null);ST.saved=true;broadcast();saveGame(true);if(cam.stream){cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null}rerender();renderCamBar();paintCam()},3500)}
 function addReplay(src){const g=gameOf(ST.gid);S.replays.unshift({id:'r'+now(),key:ST.key,g:{h:g.h,a:g.a,lg:g.lg},mode:ST.mode,h:ST.h,a:ST.a,date:new Date().toLocaleDateString('de-CH'),dur:Math.max(30,Math.floor(sSec())),ev:[...ST.ev].reverse().filter(e=>e.k!='info'),src})}
 
@@ -1072,6 +1120,7 @@ function act(a,el){
    case'openrep':S.rid=d.r;S.rtab=d.t||'hl';S.sim=null;go('replay');return;
    case'rtab':S.rtab=d.t;S.sim=null;rReplay();return;
    case'play':playList();return;
+   case'clip':playClip(+d.i);return;
    case'stopplay':{S.sim=null;const v=$('rv');if(v)v.pause();rReplay();return}
    case'seek':{const v=$('rv');if(v){v.hidden=false;v.currentTime=+d.t;v.play().catch(()=>{})}return}
   }
@@ -1104,10 +1153,10 @@ function act(a,el){
    case'ps':setRun(false);ST.per=3;addEv('info','Penaltyschiessen');break;
    case'psg':addEv('chance','Penalty verwandelt – '+nm(d.s),d.s);break;
    case'fin':setRun(false);addEv('info','Abpfiff '+ST.h+':'+ST.a+' · Interviews folgen');break;
-   case'goal':{d.s=='h'?ST.h++:ST.a++;const gs=isG(nm(d.s)),sc=gs&&S.sc?S.sc:'',n=gs?(sc?' – '+sc:S.nr?' – Nr. '+S.nr:''):'';addEv('goal','Tor '+nm(d.s)+n,d.s);pushAll((isG(nm(d.s))?'⚽ TOR Grizzlys! ':'Tor '+nm(d.s)+' ')+ST.h+':'+ST.a,gName(g.h)+' – '+gName(g.a)+(n?' ·'+n.slice(2):''),'goal');if(sc)ST.ev[0].sc=sc;else if(gs&&S.nr)ST.ev[0].sc='#'+S.nr;ST.ban={t:'TOR '+ab(nm(d.s))+'!',s:(n?n.slice(3)+' · ':'')+ST.h+':'+ST.a,until:sSec()+5};S.nr='';S.sc='';break}
+   case'goal':{d.s=='h'?ST.h++:ST.a++;const gs=isG(nm(d.s)),sc=gs&&S.sc?S.sc:'',n=gs?(sc?' – '+sc:S.nr?' – Nr. '+S.nr:''):'';addEv('goal','Tor '+nm(d.s)+n,d.s);segMark(ST.ev[0]);pushAll((isG(nm(d.s))?'⚽ TOR Grizzlys! ':'Tor '+nm(d.s)+' ')+ST.h+':'+ST.a,gName(g.h)+' – '+gName(g.a)+(n?' ·'+n.slice(2):''),'goal');if(sc)ST.ev[0].sc=sc;else if(gs&&S.nr)ST.ev[0].sc='#'+S.nr;ST.ban={t:'TOR '+ab(nm(d.s))+'!',s:(n?n.slice(3)+' · ':'')+ST.h+':'+ST.a,until:sSec()+5};S.nr='';S.sc='';break}
    case'undo':{const i=ST.ev.findIndex(e=>e.k=='goal');if(i>=0){const x=ST.ev.splice(i,1)[0];x.s=='h'?ST.h--:ST.a--;ST.ban=null;ST.rev++}break}
    case'pen':ST.pens.push({s:d.s,end:clock()+120});addEv('pen','2 Min. '+nm(d.s),d.s);break;
-   case'chance':addEv('chance','Gute Chance ⭐');break;
+   case'chance':addEv('chance','Gute Chance ⭐');segMark(ST.ev[0]);break;
    case'len':ST.len=ST.len==1200?900:1200;break;
    case'mode':ST.mode=ST.mode=='free'?'halves':'free';break;
    case'fast':ST.el=clock();ST.at=now();ST.fast=!ST.fast;break;
@@ -1123,7 +1172,7 @@ setInterval(()=>{
   if(pub&&(!ST||['ended','setup'].includes(ST.phase)))unpublish();
   if(ST&&ctrl()&&iOwn()){
     sampleStats(false);
-    if((ST.phase=='adIn'||ST.phase=='adOut')&&adLeft()<=0){if(ST.phase=='adIn'){ST.ss=0;ST.ssAt=now();setPhase('live');{const g=gameOf(ST.gid);if(g)pushAll('🔴 Jetzt live','Grizzlys Live: '+gName(g.h)+' – '+gName(g.a),'live')}if(!S.nocam)startRec();saveGame(false)}else{setPhase('ended');if(S.nocam)finishCut();else stopRec()}}
+    if((ST.phase=='adIn'||ST.phase=='adOut')&&adLeft()<=0){if(ST.phase=='adIn'){ST.ss=0;ST.ssAt=now();setPhase('live');{const g=gameOf(ST.gid);if(g)pushAll('🔴 Jetzt live','Grizzlys Live: '+gName(g.h)+' – '+gName(g.a),'live')}if(!S.nocam){startRec();segStart()}saveGame(false)}else{setPhase('ended');if(S.nocam)finishCut();else stopRec()}}
     if(ST.phase=='live'&&ST.run&&ST.per<3){const free=ST.mode=='free',max=free?1800:ST.per==2?ST.len/4:ST.len;if(clock()>=max){setRun(false);ST.el=max;addEv('info',free?'Spielzeit abgelaufen (30 Min.) – Schlusspfiff':PER[ST.per]+' – Zeit abgelaufen');broadcast();renderCamBar()}}
     ST.pens=ST.pens.filter(p=>p.end>clock());
     if(now()-lastB>(room?2000:4000)){lastB=now();broadcast();if(ST.phase=='live'&&now()%60000<4000)saveGame(false)}
@@ -1157,6 +1206,15 @@ function rReplays(){
 }
 function rReplay(){
   const r=allReps().find(x=>x.id==S.rid);if(!r){go('replays');return}
+  const CL=r.ev.filter(e=>Array.isArray(e.clip)&&e.clip.length&&e.clip.every(u=>/^https:\/\//.test(u))&&(S.rtab=='hl'?(e.k=='goal'||e.k=='chance'):true));
+  if(!r.src&&CL.length&&S.rtab!='full'){
+    $('app').innerHTML=`<a href="#replays" class="btn ghost sm">← Alle Highlights</a><h1 class="w" style="margin-top:16px;font-size:clamp(26px,4vw,44px)">${esc(r.g.h)} – ${esc(r.g.a)}</h1><p class="mut" style="margin:8px 0 16px">${esc(r.date)} · Final ${r.h}:${r.a}</p>
+    <div class="seg">${[['hl','🎬 Highlights'],['sum','Alle Clips']].map(([k,n])=>`<button data-a="rtab" data-t="${k}" class="${S.rtab==k?'on':''}">${n}</button>`).join('')}</div>
+    <div class="wgrid"><div><div class="player"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice">${rinkSVG()}</svg><video id="cvp" playsinline controls style="position:absolute;inset:0;width:100%;height:100%;background:#000"></video></div>
+     <p class="c w" id="cvt" style="font-size:20px;margin:12px 0 0"></p></div>
+     <div class="card"><h3>Clips · ${CL.length}</h3><ul class="feed">${CL.map((c,i)=>`<li><button class="btn sm ${i==0?'red':'ghost'}" data-a="clip" data-i="${i}">▶</button><span>${esc(c.x)}<br><span class="small mut">${esc(c.c||'')}</span></span></li>`).join('')}</ul></div></div>`;
+    S.clipList=CL;playClip(0);return;
+  }
   const list=clips(r,S.rtab),full=S.rtab=='full',cur=S.sim?S.sim.i:-1,chap=full?r.ev:list,PL=r.mode=='free'?['Spielzeit']:PER;
   $('app').innerHTML=`<a href="#replays" class="btn ghost sm">← Alle Highlights</a><h1 class="w" style="margin-top:16px;font-size:clamp(26px,4vw,44px)">${esc(r.g.h)} – ${esc(r.g.a)}</h1><p class="mut" style="margin:8px 0 16px">${esc(r.date)} · Final ${r.h}:${r.a}</p>
   <div class="seg">${[['hl','🤖 KI-Highlights'],['sum','Zusammenfassung'],['full','Ganzes Spiel']].map(([k,n])=>`<button data-a="rtab" data-t="${k}" class="${S.rtab==k?'on':''}">${n}</button>`).join('')}</div>
@@ -1170,6 +1228,13 @@ function rReplay(){
     <ul class="feed">${chap.map((c,i)=>`<li style="${i==cur?'background:#ff66001c;border-radius:10px':''}">${full&&r.src?`<button class="btn ghost sm" data-a="seek" data-t="${+c.t||0}">${esc(mmss(c.t))}</button>`:`<span class="tt">${esc(c.c)}</span>`}<span>${esc(c.x)}<br><span class="small mut">${esc(PL[c.p]||PL[0])}${c.len&&!full?' · '+c.len+' s':''}</span></span></li>`).join('')||'<li class="mut">Keine Tore oder Chancen markiert.</li>'}</ul></div></div>
   ${r.src?'':'<p class="note">Ohne Kameraaufnahme werden die Clips hier simuliert. Mit Kamera schneidet die Seite das echte Video.</p>'}`;
   const v=$('rv');if(v&&r.src){v.src=r.src;if(S.sim&&!full)v.addEventListener('loadedmetadata',seekClip,{once:true})}
+}
+function playClip(i){
+  const L=S.clipList||[],c=L[i],v=$('cvp');if(!c||!v)return;let j=0;
+  const t=$('cvt');if(t)t.textContent=c.x;
+  document.querySelectorAll('[data-a=clip]').forEach(b=>b.className='btn sm '+(+b.dataset.i==i?'red':'ghost'));
+  const go_=()=>{v.src=c.clip[j];v.play().catch(()=>{})};
+  v.onended=()=>{j++;if(j<c.clip.length)go_();else if(i+1<L.length)playClip(i+1)};go_();
 }
 function playList(){
   const r=allReps().find(x=>x.id==S.rid),list=clips(r,S.rtab);

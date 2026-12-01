@@ -17,6 +17,9 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
       CF_APP_ID: ${{ secrets.CF_APP_ID }}
       CF_APP_SECRET: ${{ secrets.CF_APP_SECRET }}
+      LK_URL: ${{ secrets.LK_URL }}
+      LK_API_KEY: ${{ secrets.LK_API_KEY }}
+      LK_API_SECRET: ${{ secrets.LK_API_SECRET }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,8 +28,8 @@ jobs:
       - name: Prüfen, ob Cloudflare eingerichtet ist
         id: check
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$CF_APP_ID" ] || [ -z "$CF_APP_SECRET" ]; then
-            echo "Cloudflare-Secrets fehlen noch (CF_API_TOKEN, CF_ACCOUNT_ID, CF_APP_ID, CF_APP_SECRET)."
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Cloudflare-Secrets fehlen noch (CF_API_TOKEN, CF_ACCOUNT_ID)."
             echo "ok=0" >> $GITHUB_OUTPUT
           else
             echo "ok=1" >> $GITHUB_OUTPUT
@@ -44,7 +47,6 @@ jobs:
               echo "$R" | grep -q '"success":true' && { echo "Subdomain: $name.workers.dev"; break; }
             done
           fi
-          $W r2 bucket create grizzlys-replays >/dev/null 2>&1 || true
           R2=0
           if $W r2 bucket list 2>/dev/null | grep -q grizzlys-replays; then R2=1; fi
           {
@@ -62,8 +64,14 @@ jobs:
             fi
           } > wrangler.toml
           $W deploy 2>&1 | tee deploy.log
-          printf '%s' "$CF_APP_ID" | $W secret put CF_APP_ID
-          printf '%s' "$CF_APP_SECRET" | $W secret put CF_APP_SECRET
+          if [ -n "$CF_APP_ID" ]; then printf '%s' "$CF_APP_ID" | $W secret put CF_APP_ID; printf '%s' "$CF_APP_SECRET" | $W secret put CF_APP_SECRET; fi
+          LK=0
+          if [ -n "$LK_URL" ] && [ -n "$LK_API_KEY" ] && [ -n "$LK_API_SECRET" ]; then
+            printf '%s' "$LK_URL" | $W secret put LK_URL
+            printf '%s' "$LK_API_KEY" | $W secret put LK_API_KEY
+            printf '%s' "$LK_API_SECRET" | $W secret put LK_API_SECRET
+            LK=1
+          fi
           VPUB=$(node -e "try{process.stdout.write(require('../config.json').vapid||'')}catch(e){}")
           if [ -z "$VPUB" ]; then
             KEYS=$(node ../scripts/gen-vapid.mjs)
@@ -73,7 +81,7 @@ jobs:
           fi
           URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)
           if [ -z "$URL" ]; then echo "Keine Worker-Adresse gefunden"; exit 1; fi
-          echo "{\"worker\":\"$URL\",\"r2\":$R2,\"vapid\":\"$VPUB\"}" > ../config.json
+          echo "{\"worker\":\"$URL\",\"r2\":$R2,\"vapid\":\"$VPUB\",\"lk\":$LK}" > ../config.json
           cat ../config.json
       - name: Adresse speichern
         if: steps.check.outputs.ok == '1'
