@@ -877,7 +877,7 @@ function loadLK(){if(window.LivekitClient)return Promise.resolve(window.LivekitC
 async function lkPublish(){
   const L=await loadLK(),tk=await cfApi('/lk/token','POST',{publish:true});
   const room=new L.Room({dynacast:true});await room.connect(tk.url,tk.token);
-  for(const tr of cam.stream.getTracks())await room.localParticipant.publishTrack(tr,tr.kind=='video'?{simulcast:true,videoEncoding:{maxBitrate:1200000,maxFramerate:30}}:{});
+  for(const tr of cam.stream.getTracks())await room.localParticipant.publishTrack(tr,tr.kind=='video'?{source:L.Track.Source.Camera,simulcast:true,videoCodec:'h264',degradationPreference:'maintain-resolution',videoEncoding:{maxBitrate:4000000,maxFramerate:30},videoSimulcastLayers:[L.VideoPresets.h360,L.VideoPresets.h720]}:{source:L.Track.Source.Microphone,audioPreset:L.AudioPresets.music});
   pub.room=room;pub.busy=false;
   room.on(L.RoomEvent.Disconnected,()=>{if(pub&&pub.room===room){pub=null;toast('Video-Verbindung unterbrochen. Es wird neu verbunden …')}});
   await sb.from('live_state').upsert({id:'video',state:{on:true,lk:1,s:'lk-'+now().toString(36),t:[],gid:ST?ST.gid:'',sentAt:now()},updated_at:new Date().toISOString()});
@@ -885,8 +885,8 @@ async function lkPublish(){
 }
 async function lkPull(v){
   const L=await loadLK(),tk=await cfApi('/lk/token','POST',{publish:false});
-  const room=new L.Room({adaptiveStream:true});remote.room=room;const ms=new MediaStream();remote.ms=ms;
-  room.on(L.RoomEvent.TrackSubscribed,track=>{ms.addTrack(track.mediaStreamTrack);const w=$('wv');if(w){w.srcObject=ms;w.play().catch(()=>{})}});
+  const room=new L.Room({adaptiveStream:false,dynacast:false});remote.room=room;const ms=new MediaStream();remote.ms=ms;
+  room.on(L.RoomEvent.TrackSubscribed,(track,pubn)=>{try{pubn.setVideoQuality&&pubn.setVideoQuality(L.VideoQuality.HIGH)}catch(e){}ms.addTrack(track.mediaStreamTrack);const w=$('wv');if(w){w.srcObject=ms;w.play().catch(()=>{})}});
   room.on(L.RoomEvent.TrackUnsubscribed,track=>{try{ms.removeTrack(track.mediaStreamTrack)}catch(e){}});
   await room.connect(tk.url,tk.token);
 }
@@ -939,7 +939,7 @@ function segStart(){
   if(!cam.stream||!window.MediaRecorder||!sb)return;segStop();
   const next=()=>{
     if(!cam.stream||!ST||ST.phase!='live'){seg.rec=null;return}
-    let r;try{r=new MediaRecorder(cam.stream,{videoBitsPerSecond:900000,audioBitsPerSecond:48000})}catch(e){try{r=new MediaRecorder(cam.stream)}catch(x){return}}
+    let r;try{r=new MediaRecorder(cam.stream,{videoBitsPerSecond:2500000,audioBitsPerSecond:96000})}catch(e){try{r=new MediaRecorder(cam.stream)}catch(x){return}}
     const parts=[],t0=sSec();r.ondataavailable=e=>e.data.size&&parts.push(e.data);
     r.onstop=()=>{seg.list.push({t0,t1:sSec(),blob:new Blob(parts,{type:r.mimeType||'video/webm'})});if(seg.list.length>3)seg.list.shift();segFlush()};
     seg.rec=r;r.start();seg.timer=setTimeout(()=>{try{r.state!='inactive'&&r.stop()}catch(e){}next()},20000);
@@ -953,8 +953,8 @@ async function segFlush(){
     const last=seg.list[seg.list.length-1];if(!last||(last.t1<w.until&&seg.rec))continue;
     const parts=seg.list.filter(x=>x.t1>=w.t-12&&x.t0<=w.until).slice(-2);if(!parts.length){done.push(w);continue}
     const urls=[];
-    for(const x of parts){const name=(ST&&ST.key||'clip').replace(/[^a-z0-9-]/gi,'').toLowerCase().slice(0,40)+'-'+Math.round(x.t0)+'-'+now().toString(36)+'.webm';
-      const {error}=await sb.storage.from('clips').upload(name,x.blob,{contentType:'video/webm',upsert:true});if(!error)urls.push(sb.storage.from('clips').getPublicUrl(name).data.publicUrl)}
+    for(const x of parts){const name=(ST&&ST.key||'clip').replace(/[^a-z0-9-]/gi,'').toLowerCase().slice(0,40)+'-'+Math.round(x.t0)+'-'+now().toString(36)+(/mp4/.test(x.blob.type)?'.mp4':'.webm');
+      const {error}=await sb.storage.from('clips').upload(name,x.blob,{contentType:/mp4/.test(x.blob.type)?'video/mp4':'video/webm',upsert:true});if(!error)urls.push(sb.storage.from('clips').getPublicUrl(name).data.publicUrl)}
     if(urls.length){w.ev.clip=urls;saveGame(false)}
     done.push(w);
   }
@@ -1233,7 +1233,8 @@ function playClip(i){
   const L=S.clipList||[],c=L[i],v=$('cvp');if(!c||!v)return;let j=0;
   const t=$('cvt');if(t)t.textContent=c.x;
   document.querySelectorAll('[data-a=clip]').forEach(b=>b.className='btn sm '+(+b.dataset.i==i?'red':'ghost'));
-  const go_=()=>{v.src=c.clip[j];v.play().catch(()=>{})};
+  const go_=()=>{v.src=c.clip[j];v.load();v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})};
+  v.onerror=()=>{const t2=$('cvt');if(t2)t2.textContent=c.x+' – Clip lädt nicht ('+(v.error&&v.error.code)+')'};
   v.onended=()=>{j++;if(j<c.clip.length)go_();else if(i+1<L.length)playClip(i+1)};go_();
 }
 function playList(){
