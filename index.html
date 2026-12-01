@@ -178,6 +178,7 @@ input,select{min-height:48px;padding:10px 14px;border-radius:12px;border:1.5px s
 </div>
 <div id="modal" class="modal" hidden></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 {
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -233,13 +234,16 @@ const ctrl=()=>S.admin&&!S.fan;
 function nextStream(){return GAMES.filter(g=>g.stream&&new Date(g.d)-now()>-3*36e5).sort((a,b)=>new Date(a.d)-new Date(b.d))[0]||GAMES[0]}
 
 /* ---------- Echtzeit (claude room) ---------- */
-function snapshot(){return{...ST,el:clock(),ss:sSec(),ad:adLeft(),ban:ST.ban?{...ST.ban,left:ST.ban.until-sSec()}:null,ev:ST.ev.slice(0,28)}}
-function broadcast(){if(room&&ctrl()&&ST)room.emit('state',snapshot()).catch(()=>{})}
-function applyState(d){
-  if(!d||typeof d!='object'||ctrl())return;
-  const t=now(),prev=ST&&ST.phase;
+function snapshot(){return{...ST,el:clock(),ss:sSec(),ad:adLeft(),ban:ST.ban?{...ST.ban,left:ST.ban.until-sSec()}:null,ev:ST.ev.slice(0,28),sentAt:now()}}
+function broadcast(){if(!ctrl()||!ST)return;if(room)room.emit('state',snapshot()).catch(()=>{});else if(sb)sbPush()}
+function applyState(d,force){
+  if(!d||typeof d!='object'||(ctrl()&&!force))return;
+  const t=now(),prev=ST&&ST.phase,lag=Math.min(3600,Math.max(0,(t-(+d.sentAt||t))/1000));
   ST={...d,at:t,ssAt:t,adAt:t,ev:Array.isArray(d.ev)?d.ev:[],pens:Array.isArray(d.pens)?d.pens:[]};
-  if(d.ban)ST.ban={t:d.ban.t,s:d.ban.s,until:sSec()+(+d.ban.left||0)};
+  if(ST.run)ST.el=(+ST.el||0)+lag*(ST.fast?20:1);
+  if(ST.phase=='live')ST.ss=(+ST.ss||0)+lag;
+  ST.ad=Math.max(0,(+ST.ad||0)-lag);
+  if(d.ban)ST.ban={t:d.ban.t,s:d.ban.s,until:sSec()+(+d.ban.left||0)-lag};
   if(ST.phase=='ended'&&ST.saved&&!S.replays.some(r=>r.key==ST.gid+ST.ss))addReplay(null);
   if(prev!==ST.phase)rerender();
 }
@@ -272,7 +276,78 @@ async function resolveNames(ids){
   if(!userCap||!userCap.profiles)return;ids=ids.filter(i=>i&&!names[i]);if(!ids.length)return;
   try{const ps=await userCap.profiles(ids);for(const i of ids)if(ps[i]&&ps[i].name)names[i]=ps[i].name;paintChat()}catch(e){}
 }
-function paintConn(){const c=$('conn');if(c){c.className='conn'+(S.conn?' on':'');c.innerHTML=`<i></i>${S.conn?'Echtzeit verbunden':room?'Verbinde …':'Nur dieses Gerät'}`}}
+function paintConn(){const c=$('conn');if(c){c.className='conn'+(S.conn?' on':'');c.innerHTML=`<i></i>${S.conn?'Echtzeit verbunden':(room||sb)?'Verbinde …':'Nur dieses Gerät'}`}}
+
+/* ---------- Echtzeit & Login (Supabase) ---------- */
+const SB_URL='https://gahwuwqpoddatgzcrprh.supabase.co',SB_KEY='sb_publishable_4IyU2Ls_7UnacLr4ZLaprA_efkgwbeb';
+let sb=null,sbChan=null,sbLast=0,sbTimer=null,sbUid=null;
+function initSupabase(){
+  if(typeof claude!='undefined'&&claude.use)return;
+  if(!window.supabase||!window.supabase.createClient){rerender();return}
+  sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+  S.local=false;
+  sb.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>onSession(session),0)});
+}
+async function onSession(session){
+  const u=session&&session.user;
+  if(!u){if(sbUid){sbUid=null;S.name='';S.admin=false;if(sbChan){sb.removeChannel(sbChan);sbChan=null}}rerender();return}
+  if(sbUid===u.id)return;
+  sbUid=u.id;S.email=(u.email||'').toLowerCase();
+  S.name=String((u.user_metadata&&u.user_metadata.name)||S.email.split('@')[0]||'Fan').slice(0,40);
+  let isAdm=false;try{const r=await sb.rpc('is_admin');isAdm=r.data===true}catch(e){}
+  let codeOk=false;try{codeOk=localStorage.getItem('gl_admin_'+u.id)==='1'}catch(e){}
+  S.admin=isAdm&&codeOk;S.adminPending=isAdm&&!codeOk;
+  sbJoin();
+  if(view()=='login'||location.hash=='#login')go('live');else rerender();
+}
+async function sbJoin(){
+  if(sbChan)return;
+  sbChan=sb.channel('grizzlys-live',{config:{presence:{key:sbUid},broadcast:{self:false}}});
+  sbChan.on('presence',{event:'sync'},()=>{S.peers=Object.keys(sbChan.presenceState()).length})
+   .on('broadcast',{event:'react'},({payload})=>{if(payload&&typeof payload.e=='string')burst(payload.e.slice(0,4))})
+   .on('postgres_changes',{event:'*',schema:'public',table:'live_state'},p=>{const r=p.new;if(r&&r.id=='current'&&r.state)applyState(r.state)})
+   .on('postgres_changes',{event:'INSERT',schema:'public',table:'chat'},p=>{const r=p.new;if(r)addChat(r)})
+   .subscribe(async st=>{S.conn=st==='SUBSCRIBED';paintConn();if(S.conn){try{await sbChan.track({n:S.name.slice(0,30),at:now()})}catch(e){}}});
+  try{const {data}=await sb.from('live_state').select('state').eq('id','current').maybeSingle();if(data&&data.state&&(!ctrl()||!ST))applyState(data.state,true)}catch(e){}
+  try{const {data}=await sb.from('chat').select('id,game_id,user_id,name,msg,created_at').order('id',{ascending:false}).limit(60);(data||[]).reverse().forEach(addChat)}catch(e){}
+}
+function addChat(r){const id='db'+r.id;if(seen.has(id))return;seen.add(id);chat.push({nick:String(r.name||'Fan').slice(0,40),t:String(r.msg||'').slice(0,200),me:r.user_id===sbUid,g:r.game_id});if(chat.length>80)chat.shift();paintChat()}
+function sbPush(){
+  const go_=async()=>{sbLast=now();sbTimer=null;try{const {error}=await sb.from('live_state').upsert({id:'current',state:snapshot(),updated_at:new Date().toISOString()});if(error)console.warn(error.message)}catch(e){}};
+  if(sbTimer)return;const wait=Math.max(0,400-(now()-sbLast));sbTimer=setTimeout(go_,wait);
+}
+const deErr=m=>{m=String(m||'');return/Invalid login/i.test(m)?'E-Mail oder Passwort stimmt nicht.':/already registered|already exists/i.test(m)?'Mit dieser E-Mail gibt es schon ein Konto. Melde dich an.':/Password should be|at least/i.test(m)?'Das Passwort braucht mindestens 6 Zeichen.':/Email not confirmed/i.test(m)?'Bitte bestätige zuerst deine E-Mail (Link im Postfach).':/rate limit/i.test(m)?'Zu viele Versuche. Warte kurz und probiere es nochmals.':m||'Das hat nicht geklappt.'};
+function rLoginSB(){
+  const reg=S.reg;
+  $('app').innerHTML=`<div class="login"><div class="l"><div class="row">${BEAR(64)}<span class="w" style="font-size:20px">GRIZZLYS <span style="color:var(--red)">LIVE</span></span></div>
+   <div><h1 class="w">Jedes Tor. Live.</h1><p style="color:#e9e2da;margin:14px 0 0;max-width:40ch">Ausgewählte Spiele der Grizzlys mit Live-Spielstand, Ticker, Chat und KI-Highlights direkt nach dem Abpfiff.</p></div>
+   <div class="row small"><span class="pill">Herren 4. Liga</span><span class="pill">U18C</span><span class="pill">Nachwuchs</span></div></div>
+  <form id="lf"><div class="seg" style="justify-self:start"><button type="button" data-a="regt" data-t="0" class="${reg?'':'on'}">Anmelden</button><button type="button" data-a="regt" data-t="1" class="${reg?'on':''}">Registrieren</button></div>
+   <h2 class="w">${reg?'Konto erstellen':'Willkommen zurück'}</h2>
+   ${reg?'<label>Name<input id="ln" required maxlength="40" autocomplete="name" placeholder="Vor- und Nachname"></label>':''}
+   <label>E-Mail<input id="le" type="email" required autocomplete="email" placeholder="du@example.ch"></label>
+   <label>Passwort<input id="lp" type="password" required minlength="6" autocomplete="${reg?'new-password':'current-password'}" placeholder="mindestens 6 Zeichen"></label>
+   <label id="codeRow" hidden>Admin-Code<input id="lc" inputmode="numeric" autocomplete="one-time-code" placeholder="4-stelliger Code"></label>
+   <p id="lerr" class="small" style="color:#ff8a3d;margin:0" hidden></p>
+   <button class="btn red" id="lbtn" style="margin-top:4px">${reg?'Konto erstellen':'Anmelden'}</button>
+   <p class="small mut" style="margin:0">Dein Konto gilt auf allen Geräten. Wir zeigen nur deinen Namen im Chat.</p></form></div>`;
+  const mail=()=>$('le').value.trim().toLowerCase(),err=t=>{$('lerr').hidden=!t;$('lerr').textContent=t||''};
+  $('le').oninput=async()=>{$('codeRow').hidden=(await sha(mail()))!==ADMIN_MAIL};
+  $('lf').onsubmit=async e=>{e.preventDefault();err('');const b=$('lbtn');b.disabled=true;
+    try{
+      const em=mail(),pw=$('lp').value,isAdm=(await sha(em))===ADMIN_MAIL;
+      if(isAdm&&(await sha(em+':'+$('lc').value.trim()))!==ADMIN_KEY){err('Admin-Code stimmt nicht.');return}
+      let res;
+      if(reg)res=await sb.auth.signUp({email:em,password:pw,options:{data:{name:$('ln').value.trim().slice(0,40)},emailRedirectTo:location.origin+location.pathname}});
+      else res=await sb.auth.signInWithPassword({email:em,password:pw});
+      if(res.error){err(deErr(res.error.message));return}
+      const u=res.data&&res.data.user;
+      if(isAdm&&u){try{localStorage.setItem('gl_admin_'+u.id,'1')}catch(e){}}
+      if(reg&&!res.data.session){err('Fast fertig: Bestätige deine E-Mail über den Link in deinem Postfach und melde dich dann an.');return}
+      if(u){sbUid=null;onSession(res.data.session)}
+    }catch(x){err(deErr(x&&x.message))}finally{b.disabled=false}};
+}
+
 
 /* ---------- Routing ---------- */
 const VIEWS=['live','watch','spielplan','replays','replay'];
@@ -285,7 +360,7 @@ function rerender(){
   const on=k=>v==k||(k=='live'&&v=='watch')||(k=='replays'&&v=='replay');
   $('nav').innerHTML=S.name?items.map(([k,n])=>`<a href="#${k}" class="${on(k)?'on':''}">${n}</a>`).join(''):'';
   $('tabs').innerHTML=S.name?items.map(([k,n])=>`<a href="#${k}" class="${on(k)?'on':''}">${ICONS[k]}${n}</a>`).join(''):'';
-  $('me').innerHTML=S.name?`<span>${esc(S.name)}${S.admin?' · Admin':''}</span><span class="ava" aria-hidden="true">${esc(S.name[0]||'F').toUpperCase()}</span>${S.local?'<button class="btn ghost sm" data-a="logout">Abmelden</button>':''}`:'';
+  $('me').innerHTML=S.name?`<span>${esc(S.name)}${S.admin?' · Admin':''}</span><span class="ava" aria-hidden="true">${esc(S.name[0]||'F').toUpperCase()}</span>${S.local||sb?'<button class="btn ghost sm" data-a="logout">Abmelden</button>':''}`:'';
   ({login:rLogin,live:rHome,watch:rWatch,spielplan:rPlan,replays:rReplays,replay:rReplay})[v]();
 }
 
@@ -293,6 +368,7 @@ function rerender(){
 const ADMIN_MAIL='9f1223efc867d8b8eda147cfe8a97b4c9d3b8477b970fb1f165260db0a67df42',ADMIN_KEY='a3e8caa2c7537f1e8bde073f56f05bf4193c9608f076731b953c2e4c240f342f';
 async function sha(t){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return''}}
 function rLogin(){
+  if(sb)return rLoginSB();
   $('app').innerHTML=`<div class="login"><div class="l"><div class="row">${BEAR(64)}<span class="w" style="font-size:20px">GRIZZLYS <span style="color:var(--red)">LIVE</span></span></div>
    <div><h1 class="w">Jedes Tor. Live.</h1><p style="color:#e9e2da;margin:14px 0 0;max-width:40ch">Ausgewählte Spiele der Grizzlys mit Live-Spielstand, Ticker, Chat und KI-Highlights direkt nach dem Abpfiff.</p></div>
    <div class="row small"><span class="pill">Herren 4. Liga</span><span class="pill">U18C</span><span class="pill">Nachwuchs</span></div></div>
@@ -460,12 +536,13 @@ function paintWatch(){
 }
 function paintChat(){
   const c=$('chat');if(!c)return;
-  c.innerHTML=chat.length?chat.map(m=>`<li><span class="n" style="${m.me?'color:var(--red)':''}">${esc(names[m.u]||m.nick||'Fan')}${m.me?' (du)':''}</span><span>${esc(m.t)}</span></li>`).join(''):'<li class="mut">Noch keine Nachrichten. Schreib die erste!</li>';
+  const list=chat.filter(m=>!m.g||m.g==S.gid);c.innerHTML=list.length?list.map(m=>`<li><span class="n" style="${m.me?'color:var(--red)':''}">${esc(names[m.u]||m.nick||'Fan')}${m.me?' (du)':''}</span><span>${esc(m.t)}</span></li>`).join(''):'<li class="mut">Noch keine Nachrichten. Schreib die erste!</li>';
   c.scrollTop=c.scrollHeight;
 }
 function sendChat(t){
   const id=Math.random().toString(36).slice(2)+now().toString(36);
   if(room){room.presence({nick:S.name.slice(0,30),chat:{id,t:t.slice(0,200)}}).catch(()=>{})}
+  else if(sb&&sbUid){sb.from('chat').insert({game_id:String(S.gid||''),name:S.name.slice(0,40),msg:t.slice(0,200)}).then(({error})=>{if(error){chat.push({nick:'System',t:'Nachricht konnte nicht gesendet werden.',me:false});paintChat()}})}
   else{seen.add(id);chat.push({nick:S.name,t,me:true});paintChat()}
 }
 function burst(e){const f=$('fl');if(!f)return;const b=document.createElement('b');b.textContent=e;b.style.left=Math.random()*30+'px';f.appendChild(b);setTimeout(()=>b.remove(),2200)}
@@ -553,7 +630,7 @@ function setPhase(p){ST.phase=p;broadcast();renderCamBar();paintCam();rerender()
 function act(a,el){
   const d=el.dataset,g=ST&&gameOf(ST.gid),nm=s=>s=='h'?g.h:g.a;
   switch(a){
-   case'logout':S.name='';S.admin=false;go('login');return;
+   case'logout':if(sb){sb.auth.signOut();return}S.name='';S.admin=false;go('login');return;
    case'watch':S.gid=d.g;go('watch');return;
    case'golive':openCam(d.g);return;
    case'custom':customForm(d.kid,d.h,d.aw);return;
@@ -564,7 +641,8 @@ function act(a,el){
    case'sheet':renderSheet();$('sheet').hidden=false;return;
    case'sheetx':$('sheet').hidden=true;return;
    case'flip':cam.facing=cam.facing=='environment'?'user':'environment';startCam();return;
-   case'react':burst(d.e);if(room)room.presence({re:{id:Math.random().toString(36).slice(2),e:d.e}}).catch(()=>{});return;
+   case'react':burst(d.e);if(room)room.presence({re:{id:Math.random().toString(36).slice(2),e:d.e}}).catch(()=>{});else if(sbChan)sbChan.send({type:'broadcast',event:'react',payload:{e:d.e}});return;
+   case'regt':S.reg=d.t=='1';rLogin();return;
    case'wtab':S.wtab=d.t;rWatch();return;
    case'tab':S.tab=d.t;rPlan();return;
    case'openrep':S.rid=d.r;S.rtab=d.t||'hl';S.sim=null;go('replay');return;
@@ -603,7 +681,7 @@ setInterval(()=>{
     if((ST.phase=='adIn'||ST.phase=='adOut')&&adLeft()<=0){if(ST.phase=='adIn'){ST.ss=0;ST.ssAt=now();setPhase('live');startRec()}else{setPhase('ended');stopRec()}}
     if(ST.phase=='live'&&ST.run&&ST.per<3){const free=ST.mode=='free',max=free?1200:ST.per==2?ST.len/4:ST.len;if(clock()>=max){setRun(false);ST.el=max;addEv('info',free?'Spielzeit abgelaufen (20 Min.) – Schlusspfiff':PER[ST.per]+' – Zeit abgelaufen');broadcast();renderCamBar()}}
     ST.pens=ST.pens.filter(p=>p.end>clock());
-    if(now()-lastB>2000){lastB=now();broadcast()}
+    if(now()-lastB>(room?2000:4000)){lastB=now();broadcast()}
   }
   paintCam();
   const v=view();
@@ -664,6 +742,7 @@ function tickSim(dt){
 
 rerender();
 initClaude();
+initSupabase();
 loadBesj();
 }
 </script>

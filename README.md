@@ -19,8 +19,10 @@ Livestream-Webseite der Grizzlys (Unihockey am Greifensee).
 | `logo.png` | Clublogo |
 | `scripts/update-besj.mjs` | Holt Spiele und Tabellen von besjliga.ch |
 | `.github/workflows/besj.yml` | Startet das Skript automatisch (samstags alle 10 Min., sonst alle 3 Std.) |
+| `supabase/setup.sql` | Datenbank für Login, Chat und Echtzeit-Spielstand (einmal in Supabase ausführen) |
 | `data/besj.json`, `logos/` | Werden vom Skript erstellt, nicht von Hand ändern |
 
-## Hinweis zum Admin-Login
-Der Admin-Zugang ist auf dieser statischen Seite nur einfach geschützt.
-Richtig sicher wird er erst mit einem Backend (geplant: Supabase).
+## Login und Echtzeit
+Login, Chat, Zuschauerzahl und Spielstand laufen über Supabase (Gratis-Plan).
+Admin ist nur, wer in der Tabelle `admins` steht. Schreiben darf den Spielstand nur ein Admin,
+das prüft die Datenbank selbst (Row Level Security), nicht nur die Webseite.
