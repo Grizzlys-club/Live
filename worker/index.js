@@ -1,0 +1,119 @@
+// Grizzlys Live – Video-Server auf Cloudflare
+// Vermittelt Livestreams über Cloudflare Realtime (SFU) und speichert Aufnahmen in R2.
+const SFU = 'https://rtc.live.cloudflare.com/v1/apps/';
+const ALLOWED = [/^https:\/\/grizzlys-club\.github\.io$/, /^https:\/\/([a-z0-9-]+\.)?grizzlys\.club$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
+
+function cors(req) {
+  const o = req.headers.get('origin') || '';
+  return {
+    'access-control-allow-origin': ALLOWED.some(r => r.test(o)) ? o : 'https://grizzlys-club.github.io',
+    'access-control-allow-headers': 'authorization,content-type,range',
+    'access-control-allow-methods': 'GET,POST,PUT,OPTIONS',
+    'access-control-expose-headers': 'content-range,content-length,accept-ranges',
+    'vary': 'origin'
+  };
+}
+const json = (d, s, h) => new Response(JSON.stringify(d), { status: s || 200, headers: { ...h, 'content-type': 'application/json' } });
+
+async function getUser(req, env) {
+  const tok = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!tok) return null;
+  const r = await fetch(env.SUPABASE_URL + '/auth/v1/user', { headers: { apikey: env.SUPABASE_KEY, authorization: 'Bearer ' + tok } });
+  if (!r.ok) return null;
+  const u = await r.json();
+  return u && u.id ? { ...u, token: tok } : null;
+}
+async function isAdmin(user, env) {
+  const r = await fetch(env.SUPABASE_URL + '/rest/v1/rpc/is_admin', {
+    method: 'POST', body: '{}',
+    headers: { apikey: env.SUPABASE_KEY, authorization: 'Bearer ' + user.token, 'content-type': 'application/json' }
+  });
+  return r.ok && (await r.json()) === true;
+}
+async function sfu(env, path, method, body) {
+  const r = await fetch(SFU + env.CF_APP_ID + path, {
+    method, headers: { authorization: 'Bearer ' + env.CF_APP_SECRET, 'content-type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  return { status: r.status, data: await r.json().catch(() => ({})) };
+}
+const okKey = k => /^[a-z0-9-]{8,80}\.(webm|mp4)$/.test(k);
+
+export default {
+  async fetch(req, env) {
+    const h = cors(req), url = new URL(req.url), p = url.pathname;
+    if (req.method === 'OPTIONS') return new Response(null, { headers: h });
+    try {
+      if (p === '/' ) return json({ ok: true, service: 'grizzlys-live', r2: !!env.REPLAYS }, 200, h);
+
+      // Aufnahmen abspielen (mit Spulen über Range-Requests)
+      if (p.startsWith('/replay/') && (req.method === 'GET' || req.method === 'HEAD')) {
+        const key = p.slice(8);
+        if (!env.REPLAYS || !okKey(key)) return json({ error: 'not found' }, 404, h);
+        const obj = await env.REPLAYS.get(key, { range: req.headers, onlyIf: req.headers });
+        if (!obj) return json({ error: 'not found' }, 404, h);
+        const hd = new Headers(h); obj.writeHttpMetadata(hd);
+        hd.set('etag', obj.httpEtag); hd.set('accept-ranges', 'bytes'); hd.set('cache-control', 'public, max-age=86400');
+        if (!('body' in obj)) return new Response(null, { status: 304, headers: hd });
+        if (obj.range) {
+          const off = obj.range.offset || 0, len = obj.range.length ?? (obj.size - off);
+          hd.set('content-range', `bytes ${off}-${off + len - 1}/${obj.size}`); hd.set('content-length', String(len));
+          return new Response(obj.body, { status: 206, headers: hd });
+        }
+        hd.set('content-length', String(obj.size));
+        return new Response(obj.body, { headers: hd });
+      }
+
+      const user = await getUser(req, env);
+      if (!user) return json({ error: 'Bitte anmelden' }, 401, h);
+
+      if (p === '/sfu/session' && req.method === 'POST') {
+        const r = await sfu(env, '/sessions/new', 'POST');
+        return json(r.data, r.status, h);
+      }
+      if (p === '/sfu/tracks' && req.method === 'POST') {
+        const b = await req.json();
+        if ((b.tracks || []).some(t => t.location === 'local') && !(await isAdmin(user, env))) return json({ error: 'Nur Admins dürfen senden' }, 403, h);
+        const { session, ...rest } = b;
+        const r = await sfu(env, '/sessions/' + encodeURIComponent(session) + '/tracks/new', 'POST', rest);
+        return json(r.data, r.status, h);
+      }
+      if (p === '/sfu/renegotiate' && req.method === 'PUT') {
+        const { session, ...rest } = await req.json();
+        const r = await sfu(env, '/sessions/' + encodeURIComponent(session) + '/renegotiate', 'PUT', rest);
+        return json(r.data, r.status, h);
+      }
+      if (p === '/sfu/close' && req.method === 'PUT') {
+        const { session, ...rest } = await req.json();
+        const r = await sfu(env, '/sessions/' + encodeURIComponent(session) + '/tracks/close', 'PUT', rest);
+        return json(r.data, r.status, h);
+      }
+
+      // Aufnahmen hochladen (nur Admins, in Teilen)
+      if (p.startsWith('/upload/')) {
+        if (!env.REPLAYS) return json({ error: 'Speicher (R2) ist nicht eingerichtet' }, 501, h);
+        if (!(await isAdmin(user, env))) return json({ error: 'Nur Admins' }, 403, h);
+        const key = url.searchParams.get('key') || '';
+        if (!okKey(key)) return json({ error: 'Ungültiger Name' }, 400, h);
+        if (p === '/upload/start' && req.method === 'POST') {
+          const mp = await env.REPLAYS.createMultipartUpload(key, { httpMetadata: { contentType: key.endsWith('.mp4') ? 'video/mp4' : 'video/webm' } });
+          return json({ uploadId: mp.uploadId }, 200, h);
+        }
+        if (p === '/upload/part' && req.method === 'PUT') {
+          const mp = env.REPLAYS.resumeMultipartUpload(key, url.searchParams.get('uploadId'));
+          const part = await mp.uploadPart(Number(url.searchParams.get('n')), req.body);
+          return json(part, 200, h);
+        }
+        if (p === '/upload/done' && req.method === 'POST') {
+          const mp = env.REPLAYS.resumeMultipartUpload(key, url.searchParams.get('uploadId'));
+          const { parts } = await req.json();
+          await mp.complete(parts);
+          return json({ ok: true, url: url.origin + '/replay/' + key }, 200, h);
+        }
+      }
+      return json({ error: 'not found' }, 404, h);
+    } catch (e) {
+      return json({ error: String(e && e.message || e) }, 500, h);
+    }
+  }
+};

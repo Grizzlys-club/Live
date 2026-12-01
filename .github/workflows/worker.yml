@@ -1,0 +1,69 @@
+name: Video-Server bereitstellen
+
+on:
+  push:
+    branches: [main]
+    paths: ['worker/**', '.github/workflows/worker.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CF_APP_ID: ${{ secrets.CF_APP_ID }}
+      CF_APP_SECRET: ${{ secrets.CF_APP_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Prüfen, ob Cloudflare eingerichtet ist
+        id: check
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$CF_APP_ID" ] || [ -z "$CF_APP_SECRET" ]; then
+            echo "Cloudflare-Secrets fehlen noch (CF_API_TOKEN, CF_ACCOUNT_ID, CF_APP_ID, CF_APP_SECRET)."
+            echo "ok=0" >> $GITHUB_OUTPUT
+          else
+            echo "ok=1" >> $GITHUB_OUTPUT
+          fi
+      - name: Bereitstellen
+        if: steps.check.outputs.ok == '1'
+        working-directory: worker
+        run: |
+          W="npx -y wrangler@4"
+          $W r2 bucket create grizzlys-replays >/dev/null 2>&1 || true
+          R2=0
+          if $W r2 bucket list 2>/dev/null | grep -q grizzlys-replays; then R2=1; fi
+          {
+            echo 'name = "grizzlys-live"'
+            echo 'main = "index.js"'
+            echo 'compatibility_date = "2026-11-01"'
+            echo 'workers_dev = true'
+            echo '[vars]'
+            echo 'SUPABASE_URL = "https://gahwuwqpoddatgzcrprh.supabase.co"'
+            echo 'SUPABASE_KEY = "sb_publishable_4IyU2Ls_7UnacLr4ZLaprA_efkgwbeb"'
+            if [ "$R2" = "1" ]; then
+              echo '[[r2_buckets]]'
+              echo 'binding = "REPLAYS"'
+              echo 'bucket_name = "grizzlys-replays"'
+            fi
+          } > wrangler.toml
+          $W deploy 2>&1 | tee deploy.log
+          printf '%s' "$CF_APP_ID" | $W secret put CF_APP_ID
+          printf '%s' "$CF_APP_SECRET" | $W secret put CF_APP_SECRET
+          URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          if [ -z "$URL" ]; then echo "Keine Worker-Adresse gefunden"; exit 1; fi
+          echo "{\"worker\":\"$URL\",\"r2\":$R2}" > ../config.json
+          cat ../config.json
+      - name: Adresse speichern
+        if: steps.check.outputs.ok == '1'
+        run: |
+          git config user.name "grizzlys-live-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add config.json
+          git diff --cached --quiet || (git commit -m "Video-Server-Adresse aktualisiert" && git pull --rebase && git push)

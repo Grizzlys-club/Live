@@ -236,7 +236,7 @@ const S={name:'',admin:false,fan:false,local:true,gid:'g2',tab:'alle',wtab:'tick
 let ST=null,room=null,userCap=null,cam={stream:null,url:null,facing:'environment',err:''},rec=null,chunks=[],chat=[],seen=new Set(),names={},myRe=0;
 const TESTG={id:'test',get d(){return new Date(now()+60e3).toISOString()},h:'Grizzlys',a:'Testgegner',lg:'Teststream',v:'Immer verfügbar',stream:1,mode:'halves',test:true};
 const gameOf=id=>GAMES.find(g=>g.id==id)||(id=='test'?TESTG:null)||(ST&&ST.custom&&ST.custom.id==id?ST.custom:null);
-function fresh(g){return{gid:g.id,custom:GAMES.includes(g)?null:g,mode:modeOf(g),phase:'setup',h:0,a:0,run:false,el:0,at:now(),per:0,len:1200,ev:[],pens:[],ban:null,ss:0,ssAt:now(),ad:0,adAt:now(),saved:false,rev:0,fast:false}}
+function fresh(g){return{gid:g.id,custom:GAMES.includes(g)?null:g,mode:modeOf(g),phase:'setup',h:0,a:0,run:false,el:0,at:now(),per:0,len:1200,ev:[],pens:[],ban:null,ss:0,ssAt:now(),ad:0,adAt:now(),saved:false,rev:0,fast:false,owner:DEV,key:keyOf(g),adI:0}}
 const clock=()=>!ST?0:ST.run?ST.el+(now()-ST.at)/1000*(ST.fast?20:1):ST.el;
 const sSec=()=>!ST?0:ST.phase=='live'?ST.ss+(now()-ST.ssAt)/1000:ST.ss;
 const adLeft=()=>!ST?0:Math.max(0,ST.ad-(now()-ST.adAt)/1000);
@@ -246,7 +246,7 @@ function nextStream(){return GAMES.filter(g=>g.stream&&new Date(g.d)-now()>-3*36
 
 /* ---------- Echtzeit (claude room) ---------- */
 function snapshot(){return{...ST,el:clock(),ss:sSec(),ad:adLeft(),ban:ST.ban?{...ST.ban,left:ST.ban.until-sSec()}:null,ev:ST.ev.slice(0,28),sentAt:now()}}
-function broadcast(){if(!ctrl()||!ST)return;if(room)room.emit('state',snapshot()).catch(()=>{});else if(sb)sbPush()}
+function broadcast(){if(!ctrl()||!ST)return;if(ST.owner&&ST.owner!==DEV)return;if(room)room.emit('state',snapshot()).catch(()=>{});else if(sb)sbPush()}
 let actx=null;
 function unlockAudio(){try{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();if(actx.state=='suspended')actx.resume()}catch(e){}}
 document.addEventListener('pointerdown',()=>{if(S.fx)unlockAudio()},{once:true});
@@ -265,7 +265,8 @@ function icsFor(g){
 }
 try{S.fx=localStorage.getItem('gl_fx')!=='0'}catch(e){S.fx=true}
 function applyState(d,force){
-  if(!d||typeof d!='object'||(ctrl()&&!force))return;
+  if(!d||typeof d!='object')return;
+  if(ctrl()&&!force&&ST&&ST.owner===DEV&&(!d.owner||d.owner===DEV))return;
   if(d.reset){ST=null;rerender();return}
   const pg=ST?ST.h+ST.a:null,t=now(),prev=ST&&ST.phase,lag=Math.min(3600,Math.max(0,(t-(+d.sentAt||t))/1000));
   ST={...d,at:t,ssAt:t,adAt:t,ev:Array.isArray(d.ev)?d.ev:[],pens:Array.isArray(d.pens)?d.pens:[]};
@@ -273,7 +274,7 @@ function applyState(d,force){
   if(ST.phase=='live')ST.ss=(+ST.ss||0)+lag;
   ST.ad=Math.max(0,(+ST.ad||0)-lag);
   if(d.ban)ST.ban={t:d.ban.t,s:d.ban.s,until:sSec()+(+d.ban.left||0)-lag};
-  if(ST.phase=='ended'&&ST.saved&&!S.replays.some(r=>r.key==ST.gid+ST.ss))addReplay(null);
+  if(ST.phase=='ended'&&ST.saved&&!S.replays.some(r=>r.key==ST.key))addReplay(null);
   if(pg!=null&&ST.h+ST.a>pg&&ST.phase=='live')goalFx();
   if(prev!==ST.phase)rerender();
 }
@@ -336,12 +337,15 @@ async function sbJoin(){
   sbChan=sb.channel('grizzlys-live',{config:{presence:{key:sbUid},broadcast:{self:false}}});
   sbChan.on('presence',{event:'sync'},()=>{S.peers=Object.keys(sbChan.presenceState()).length})
    .on('broadcast',{event:'react'},({payload})=>{if(payload&&typeof payload.e=='string')burst(payload.e.slice(0,4))})
-   .on('postgres_changes',{event:'*',schema:'public',table:'live_state'},p=>{const r=p.new;if(r&&r.id=='current'&&r.state)applyState(r.state)})
+   .on('postgres_changes',{event:'*',schema:'public',table:'live_state'},p=>{const r=p.new;if(r&&r.id=='current'&&r.state)applyState(r.state);if(r&&r.id=='video')onVideo(r.state)})
+   .on('postgres_changes',{event:'*',schema:'public',table:'votes'},()=>{if(ST&&ST.key)loadVotes(ST.key)})
+   .on('postgres_changes',{event:'*',schema:'public',table:'tips'},()=>loadTips(S.gid))
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'chat'},p=>{const r=p.new;if(r)addChat(r)})
    .on('postgres_changes',{event:'DELETE',schema:'public',table:'chat'},p=>{const id=p.old&&p.old.id;const i=chat.findIndex(m=>m.id==id);if(i>=0){chat.splice(i,1);paintChat()}})
    .subscribe(async st=>{S.conn=st==='SUBSCRIBED';paintConn();if(S.conn){try{await sbChan.track({n:S.name.slice(0,30),at:now()})}catch(e){}}});
   try{const {data}=await sb.from('live_state').select('state').eq('id','current').maybeSingle();if(data&&data.state&&(!ctrl()||!ST))applyState(data.state,true)}catch(e){}
   try{const {data}=await sb.from('chat').select('id,game_id,user_id,name,msg,created_at').order('id',{ascending:false}).limit(60);(data||[]).reverse().forEach(addChat)}catch(e){}
+  loadExtras();loadTips();if(ST&&ST.key)loadVotes(ST.key);
 }
 function addChat(r){const id='db'+r.id;if(seen.has(id))return;seen.add(id);chat.push({id:r.id,nick:String(r.name||'Fan').slice(0,40),t:String(r.msg||'').slice(0,200),me:r.user_id===sbUid,g:r.game_id});if(chat.length>80)chat.shift();paintChat()}
 function askCode(){
@@ -349,7 +353,7 @@ function askCode(){
   $('modal').innerHTML=`<form class="card" id="acf"><h2 class="w">Admin bestätigen</h2><p class="mut" style="margin:0">Dein Konto ist Admin. Gib auf diesem Gerät einmal den Admin-Code ein.</p>
    <label>Admin-Code<input id="acc" inputmode="numeric" autocomplete="one-time-code" required></label><p id="acerr" class="small" style="color:#ff8a3d;margin:0" hidden>Der Code stimmt nicht.</p>
    <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-a="modalx">Später</button><button class="btn red">Bestätigen</button></div></form>`;
-  $('acf').onsubmit=async e=>{e.preventDefault();if((await sha(S.email+':'+$('acc').value.trim()))!==ADMIN_KEY){$('acerr').hidden=false;return}
+  $('acf').onsubmit=async e=>{e.preventDefault();const cv=$('acc').value.trim();if((await sha('code:'+cv))!==ADMIN_CODE&&(await sha(S.email+':'+cv))!==ADMIN_KEY){$('acerr').hidden=false;return}
     try{localStorage.setItem('gl_admin_'+sbUid,'1')}catch(x){}S.admin=true;S.adminPending=false;$('modal').hidden=true;rerender()};
 }
 function confirmBox(title,text,yes){
@@ -481,8 +485,22 @@ function rHome(){
     <div class="row" style="justify-content:space-between"><div><b>Chat leeren</b><div class="small mut">Löscht alle Chat-Nachrichten für alle.</div></div><button class="btn ghost" data-a="reset" data-t="chat">Chat löschen</button></div>
     <div class="row" style="justify-content:space-between"><div><b>Highlights löschen</b><div class="small mut">Löscht alle Aufnahmen und Highlights auf diesem Gerät.</div></div><button class="btn ghost" data-a="reset" data-t="rep">Highlights löschen</button></div>
     <div class="row" style="justify-content:space-between;padding-top:10px;border-top:1px solid #ffffff14"><div><b>Alles zurücksetzen</b><div class="small mut">Stream, Chat und Highlights auf einmal. Dein Konto bleibt.</div></div><button class="btn red" data-a="reset" data-t="all">Alles löschen</button></div>
+   </div>
+   <div class="cols" style="margin-top:14px">
+    <div class="card" style="display:grid;gap:10px"><h3>👥 Spielerlisten</h3><p class="small mut" style="margin:0">Für den Tor-Knopf, die Topskorer und «Spieler des Spiels».</p>
+     <select id="pteam">${adminTeams().map(t=>`<option ${S.pteam==t?'selected':''}>${esc(t)}</option>`).join('')}</select>
+     <div class="row" style="flex-wrap:nowrap"><input id="pnr" type="number" min="0" max="99" inputmode="numeric" placeholder="Nr." style="width:80px"><input id="pname" maxlength="40" placeholder="Vorname N." style="flex:1"><button class="btn red" data-a="padd">＋</button></div>
+     <div id="plist" style="display:grid;gap:4px">${playersOf(S.pteam||adminTeams()[0]).map(x=>`<div class="row" style="justify-content:space-between;border-top:1px solid #ffffff0d;padding-top:6px"><span>${esc(pLabel(x))}</span><button class="btn ghost sm" data-a="pdel" data-id="${+x.id}">Entfernen</button></div>`).join('')||'<span class="small mut">Noch keine Spieler in diesem Team.</span>'}</div></div>
+    <div class="card" style="display:grid;gap:10px"><h3>🎬 Sponsoren-Clips</h3><p class="small mut" style="margin:0">Bilder oder kurze Videos (max. 50 MB). Sie laufen abwechselnd in der Werbung vor und nach dem Spiel.</p>
+     <label class="btn red" style="justify-self:start">Datei hochladen<input type="file" id="sfile" accept="image/*,video/mp4,video/webm,video/quicktime" hidden></label>
+     <div style="display:grid;gap:6px">${S.spons.map(x=>`<div class="row" style="justify-content:space-between;border-top:1px solid #ffffff0d;padding-top:6px;flex-wrap:nowrap">${x.video?'🎞':`<img src="${esc(x.url)}" alt="" style="width:56px;height:36px;object-fit:contain;background:#fff;border-radius:6px">`}<span class="small" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.name)}</span><button class="btn ghost sm" data-a="sdel" data-t="${esc(x.name)}">Löschen</button></div>`).join('')||'<span class="small mut">Noch keine Clips.</span>'}</div></div>
+    <div class="card" style="display:grid;gap:10px"><h3>🛡 Admins</h3><p class="small mut" style="margin:0">Die Person registriert sich zuerst auf der Seite. Danach hier die E-Mail eintragen. Der Admin-Code ist für alle derselbe.</p>
+     <div class="row" style="flex-wrap:nowrap"><input id="aemail" type="email" placeholder="email@beispiel.ch" style="flex:1"><button class="btn red" data-a="aadd">＋</button></div><div id="alist" class="small mut">Wird geladen …</div></div>
+    <div class="card" style="display:grid;gap:10px"><h3>📊 Statistik</h3><div id="stats" class="small mut">Wird geladen …</div></div>
+   </div>
    </div></section>`:''}
   <p class="note">Spiele, Resultate und Sponsoren: grizzlys.club, Stand 30.11.2026. Die gestreamten Spiele (Heimspiele) sind ein Vorschlag.</p>`;
+  bindAdmin();
 }
 function clampS(){return innerWidth<640?56:76}
 function clockLabel(){if(!ST)return'';const g=gameOf(ST.gid);if(ST.phase!='live')return{setup:'Gleich live',adIn:'Werbung',adOut:'Werbung',ended:'Final'}[ST.phase]||'';return ST.mode=='free'?mmss(clock()):ST.per==3?'Penaltys':PSH[ST.per]+' · '+mmss(clock())}
@@ -502,7 +520,7 @@ function resRow([d,h,a,x,y,lg]){
 function rPlan(){
   const t=S.tab,f=n=>t=='alle'||(t=='herren'&&n.includes('Herren'))||(t=='u18'&&n.includes('U18'));
   $('app').innerHTML=`<h1 class="w">Spielplan</h1><p class="mut" style="margin:10px 0 20px">Saison 2026/27 · Herren 4. Liga Gruppe 5 · Junioren U18C Gruppe 5 · Nachwuchs BESJ-Liga</p>
-  <div class="seg">${[['alle','Alle'],['herren','Herren'],['u18','U18'],['kids','Nachwuchs']].map(([k,n])=>`<button data-a="tab" data-t="${k}" class="${t==k?'on':''}">${n}</button>`).join('')}</div>
+  <div class="row" style="justify-content:space-between"><div class="seg">${[['alle','Alle'],['herren','Herren'],['u18','U18'],['kids','Nachwuchs']].map(([k,n])=>`<button data-a="tab" data-t="${k}" class="${t==k?'on':''}">${n}</button>`).join('')}</div><button class="btn ghost sm" data-a="cal">📅 Kalender abonnieren</button></div>
   ${t=='kids'?kidsHTML():
   `<div class="sec" style="margin-top:22px"><h2 class="w" style="margin-bottom:14px">Kommende Spiele</h2><div class="list">${GAMES.filter(g=>f(g.h+g.a)).map(gameRow).join('')}</div></div>
    <div class="sec"><h2 class="w" style="margin-bottom:14px">Resultate</h2><div class="list">${RESULTS.filter(r=>f(r[1]+r[2])).map(resRow).join('')}</div></div>`}
@@ -621,14 +639,25 @@ function rTeams(){
     <div class="row" style="justify-content:space-between;align-items:start"><div><h3 class="w" style="font-size:20px">${esc(t.n)}</h3><div class="small mut" style="margin-top:4px">Jahrgang ${esc(t.j)}</div></div><span class="res ${stCls(t.st)}" style="font-size:12px;font-weight:700">${esc(t.st)}</span></div>
     ${t.tr.length?`<div style="display:grid;gap:8px">${t.tr.map(([d,z,o])=>`<div class="row" style="gap:10px;flex-wrap:nowrap;align-items:start"><span class="pill" style="min-width:42px;justify-content:center">${esc(d)}</span><div><b style="font-variant-numeric:tabular-nums">${esc(z)}</b><div class="small mut">${esc(o)}</div></div></div>`).join('')}</div>`:'<div class="small mut">Trainingszeiten auf Anfrage beim Coach.</div>'}
     <div class="small"><span class="mut">${esc(t.lg)}</span>${t.c?`<br>Headcoach: <b>${esc(t.c)}</b>${t.m?` · <a href="mailto:${esc(t.m)}@grizzlys.club">${esc(t.m)}@grizzlys.club</a>`:''}`:''}</div>
-    <div class="row">${t.stufe?`<button class="btn sm" data-a="toplan" data-k="kids" data-st="${esc(t.stufe)}">Spiele und Tabelle</button>`:t.plan?`<button class="btn sm" data-a="toplan" data-k="${esc(t.plan)}">Spiele</button>`:''}<a class="btn sm ${/Warteliste/.test(t.st)?'ghost':'red'}" href="${CLUB}/anmeldung-schnuppertraining/" target="_blank" rel="noopener">${/Warteliste/.test(t.st)?'Auf die Warteliste':'Probetraining'}</a></div></div>`).join('')}</div>
+    <div class="row">${t.stufe?`<button class="btn sm" data-a="toplan" data-k="kids" data-st="${esc(t.stufe)}">Spiele und Tabelle</button>`:t.plan?`<button class="btn sm" data-a="toplan" data-k="${esc(t.plan)}">Spiele</button><button class="btn sm ghost" data-a="cal" data-t="${esc('Grizzlys '+(t.plan=='u18'?'U18':'Herren'))}">📅</button>`:''}<a class="btn sm ${/Warteliste/.test(t.st)?'ghost':'red'}" href="${CLUB}/anmeldung-schnuppertraining/" target="_blank" rel="noopener">${/Warteliste/.test(t.st)?'Auf die Warteliste':'Probetraining'}</a></div></div>`).join('')}</div>
   <p class="note">Quelle: grizzlys.club/teams, Stand 01.12.2026.</p>`;
+}
+function adminTeams(){const t=['Grizzlys Herren','Grizzlys U18'];if(BESJ)for(const c of BESJ.comps)for(const r of (c.table&&c.table.rows)||[])if(isG(r.team)&&!t.includes(gName(r.team)))t.push(gName(r.team));return t}
+async function loadAdmins(){const el=$('alist');if(!el||!sb)return;try{const {data,error}=await sb.rpc('list_admins');if(error)throw error;el.innerHTML=(data||[]).map(x=>`<div class="row" style="justify-content:space-between;border-top:1px solid #ffffff0d;padding-top:6px"><span style="color:var(--ink)">${esc(x.email)}</span><button class="btn ghost sm" data-a="adel" data-t="${esc(x.email)}">Entfernen</button></div>`).join('')}catch(e){el.textContent='Bitte zuerst das Datenbank-Update 2 in Supabase ausführen.'}}
+async function loadStats(){const el=$('stats');if(!el||!sb)return;try{const {data,error}=await sb.from('stream_stats').select('*').order('updated_at',{ascending:false}).limit(20);if(error)throw error;
+  el.innerHTML=(data||[]).length?`<table class="tbl"><thead><tr><th style="text-align:left">Spiel</th><th>Spitze</th><th>Schnitt</th><th>Min.</th></tr></thead><tbody>${data.map(x=>`<tr><td style="text-align:left;white-space:normal;color:var(--ink)">${esc(x.title)}<div class="small mut">${esc(new Date(x.updated_at).toLocaleDateString('de-CH'))}</div></td><td><b>${+x.peak}</b></td><td>${+x.avg}</td><td>${+x.minutes}</td></tr>`).join('')}</tbody></table>`:'Noch keine Streams gezählt.'}catch(e){el.textContent='Bitte zuerst das Datenbank-Update 2 in Supabase ausführen.'}}
+function bindAdmin(){
+  if(!ctrl()||!sb)return;loadAdmins();loadStats();
+  const pt=$('pteam');if(pt)pt.onchange=()=>{S.pteam=pt.value;rHome();setTimeout(()=>{const x=$('pteam');x&&x.scrollIntoView({block:'center'})},0)};
+  const f=$('sfile');if(f)f.onchange=async()=>{const file=f.files[0];if(!file)return;if(file.size>52428800){toast('Die Datei ist grösser als 50 MB.');return}
+    const name=now().toString(36)+'-'+file.name.toLowerCase().replace(/[^a-z0-9.]+/g,'-').slice(-60);toast('Wird hochgeladen …');
+    const {error}=await sb.storage.from('sponsoren').upload(name,file,{contentType:file.type,upsert:false});toast(error?'Upload fehlgeschlagen. Ist das Datenbank-Update 2 ausgeführt?':'Clip hochgeladen.');loadExtras().then(rHome)};
 }
 function rMehr(){
   const sec=S.msec||'news';
   const tabs=[['news','News'],['mitmachen','Mitmachen'],['events','Camp & Schneetag'],['faq','FAQ'],['verein','Über uns']];
   let b='';
-  if(sec=='news')b=`<div class="games">${NEWS.map(([d,t,x,img])=>`<article class="scard" style="padding:0;overflow:hidden;gap:0"><img src="${CLUB}/news-bilder/${esc(img)}.jpg" alt="" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--s2);display:block" onerror="this.style.display='none'"><div style="padding:16px;display:grid;gap:6px"><span class="small mut">${esc(dDay(d))}</span><h3 style="font-size:17px">${esc(t)}</h3><p class="small mut" style="margin:0">${esc(x)}</p></div></article>`).join('')}</div><p class="note">Alle Beiträge und Fotos: <a href="${CLUB}/news/" target="_blank" rel="noopener">grizzlys.club/news</a> und Instagram @grizzlysclub.</p>`;
+  if(sec=='news')b=`<div class="games">${(S.news?S.news.slice(0,24).map(n=>[n.date||'',n.title,n.text.slice(0,160),n.img]):NEWS).map(([d,t,x,img])=>`<article class="scard" style="padding:0;overflow:hidden;gap:0"><img src="${CLUB}/news-bilder/${esc(img)}.jpg" alt="" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--s2);display:block" onerror="this.style.display='none'"><div style="padding:16px;display:grid;gap:6px"><span class="small mut">${d?esc(dDay(d)):''}</span><h3 style="font-size:17px">${esc(t)}</h3><p class="small mut" style="margin:0">${esc(x)}</p></div></article>`).join('')}</div><p class="note">Alle Beiträge und Fotos: <a href="${CLUB}/news/" target="_blank" rel="noopener">grizzlys.club/news</a> und Instagram @grizzlysclub.</p>`;
   if(sec=='mitmachen')b=`<div class="cols"><div class="card" style="display:grid;gap:14px">${[['1','Team finden','Such dein Team nach Jahrgang. Bei jedem Team siehst du, ob Probetrainings frei sind.'],['2','Schnuppern','3 bis 5 Probetrainings, gratis. Du lernst Coaches und Team kennen.'],['3','Anmelden','Wenn es passt, meldest du dich über RudelCheck an. Die Infos bekommst du mit der Bestätigung.']].map(([n,t,x])=>`<div class="row" style="flex-wrap:nowrap;align-items:start;gap:14px"><span class="crest" style="--s:40px;background:var(--red)">${n}</span><div><b>${t}</b><div class="small mut">${x}</div></div></div>`).join('')}
     <div class="row"><a class="btn red" href="${CLUB}/anmeldung-schnuppertraining/" target="_blank" rel="noopener">Probetraining anmelden</a><a class="btn" href="https://rudelcheck.grizzlys.club/" target="_blank" rel="noopener">RudelCheck öffnen</a></div></div>
     <div class="card"><h3>Jahresbeitrag</h3><table class="tbl" style="margin-top:8px"><tbody>${[['Schnuppertraining','gratis'],['Nachwuchs','CHF 200'],['U18','CHF 300'],['Herren','CHF 350'],['Open','kein fester Beitrag'],['Grossfeld-Training Juniorinnen','gratis']].map(([a,c])=>`<tr><td style="text-align:left;white-space:normal">${a}</td><td><b>${c}</b></td></tr>`).join('')}</tbody></table>
@@ -651,7 +680,7 @@ function rMehr(){
     <div class="sec" style="margin-top:22px"><h3 style="margin-bottom:10px">Sponsoren</h3><div class="spons">${SPONS.map(x=>`<span>${esc(x)}</span>`).join('')}</div></div>`;
   $('app').innerHTML=`<h1 class="w">Verein</h1><p class="mut" style="margin:10px 0 18px">News, Mitmachen, Anlässe und alles über die Grizzlys.</p>
    <div class="scroll" style="display:flex;gap:6px;padding-bottom:4px">${tabs.map(([k,n])=>`<button class="btn sm ${sec==k?'white':''}" style="flex:none" data-a="msec" data-t="${k}">${n}</button>`).join('')}</div>
-   <div style="margin-top:18px">${b}</div><p class="note">Quelle: grizzlys.club, Stand 01.12.2026. Powered by Kirche Wigarten.</p>`;
+   <div style="margin-top:18px">${b}</div><div style="margin-top:22px">${installCard()}</div><p class="note">Quelle: grizzlys.club, Stand 01.12.2026. Powered by Kirche Wigarten.</p>`;
 }
 function nextAll(n){
   const t0=new Date();t0.setHours(0,0,0,0);
@@ -687,7 +716,7 @@ function overlay(g){
      <div class="big w">${d?d+'T ':''}${two(h)}:${two(m)}:${two(s)}</div><div class="small" style="opacity:.75;margin-top:8px">bis Anpfiff · der Stream startet kurz vorher</div></div></div>`}
   const p=ST.phase;
   if(p=='setup')return`<div class="scr pre"><div><div class="big w" style="font-size:clamp(26px,5vw,52px)">Gleich geht's los</div><p style="margin:10px 0 0;color:#e1d6cb">Die Kamera wird eingerichtet. Bleib dran.</p></div></div>`;
-  if(p=='adIn'||p=='adOut'){const l=adLeft();return`<div class="scr ad"><div><div class="small" style="font-weight:800;opacity:.55">WERBUNG · ${Math.ceil(l)}</div><div class="big w">Euer Spot hier</div><p style="margin:8px 0 0;font-weight:600">${p=='adIn'?'Intro-Clip, den wir zusammen machen':'Outro-Clip · Danke fürs Zuschauen'}</p></div><div class="prog"><i style="width:${100-l/AD*100}%"></i></div></div>`}
+  if(p=='adIn'||p=='adOut'){const l=adLeft();return`<div class="scr ad"><div><div class="small" style="font-weight:800;opacity:.55">WERBUNG · ${Math.ceil(l)}</div>${S.spons.length?(()=>{const sp=S.spons[(+ST.adI||0)%S.spons.length];return sp.video?`<video src="${esc(sp.url)}" autoplay muted playsinline loop style="max-width:100%;max-height:62%;border-radius:12px"></video>`:`<img src="${esc(sp.url)}" alt="Sponsor" style="max-width:86%;max-height:62%;object-fit:contain">`})():'<div class="big w">Euer Spot hier</div>'}<p style="margin:8px 0 0;font-weight:600">${p=='adIn'?'Präsentiert von unseren Partnern':'Danke fürs Zuschauen'}</p></div><div class="prog"><i style="width:${100-l/AD*100}%"></i></div></div>`}
   if(p=='live'&&!ST.run&&ST.mode!='free'&&((ST.per==0&&clock()>=ST.len)||(ST.per==1&&clock()==0)))return sbHTML(g)+`<div class="scr pre" style="background:#121212e6"><div><div class="small mut">DRITTELSPAUSE</div><div class="big w" style="margin:8px 0">${ST.h} : ${ST.a}</div><p style="margin:0 0 14px;color:#e9e2da">Das 2. Drittel folgt gleich.</p><div class="spons" style="justify-content:center">${SPONS.map(x=>`<span>${esc(x)}</span>`).join('')}</div></div></div>`;
   if(p=='ended')return`<div class="scr end"><div><div class="small mut">FINAL</div><div class="big w">${ST.h} : ${ST.a}</div><p style="margin:10px 0">${esc(g.h)} – ${esc(g.a)}</p><p>${ST.saved?'✅ KI-Highlights sind bereit':'🤖 KI schneidet Tore und Chancen …'}</p>${ST.saved&&S.replays[0]?`<button class="btn red" data-a="openrep" data-r="${esc(S.replays[0].id)}">Highlights ansehen</button>`:''}</div></div>`;
   return sbHTML(g)+`<div class="stat">${g.test?'<span style="background:#f0b43c;color:#111">TEST</span>':''}<span class="lv">● LIVE</span>${room||sb?`<span>👁 ${S.peers||1}</span>`:''}</div><div class="bug">${BEAR(30)}</div>`;
@@ -702,21 +731,24 @@ function rWatch(){
    ${ctrl()?liveBtn(g,'red'):''}</div>
   <div class="wgrid"><div><div class="player" id="pl"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice">${rinkSVG()}</svg><video id="wv" playsinline muted autoplay hidden></video><div class="ov" id="wov"></div><div class="floats" id="fl"></div></div>
     <div class="row" style="justify-content:space-between;margin-top:14px"><div class="react">${['🔥','👏','🐻','😱','🥅'].map(e=>`<button data-a="react" data-e="${e}" aria-label="Reaktion ${e}">${e}</button>`).join('')}</div><span id="conn" class="conn"></span></div>
-    <div class="row" style="margin-top:12px"><button class="btn sm" data-a="share">↗ Teilen</button>${!g.test&&!live?'<button class="btn sm" data-a="ics">📅 In Kalender</button>':''}<button class="btn sm" data-a="sound" aria-pressed="${S.fx?'true':'false'}">${S.fx?'🔔 Tor-Alarm an':'🔕 Tor-Alarm aus'}</button><button class="btn sm" data-a="fs">⛶ Vollbild</button></div></div>
+    <div class="row" style="margin-top:12px"><button class="btn sm" data-a="share">↗ Teilen</button>${!g.test&&!live?'<button class="btn sm" data-a="ics">📅 In Kalender</button>':''}<button class="btn sm" data-a="sound" aria-pressed="${S.fx?'true':'false'}">${S.fx?'🔔 Tor-Alarm an':'🔕 Tor-Alarm aus'}</button><button class="btn sm" data-a="fs">⛶ Vollbild</button>${CFG.worker&&!cam.stream?'<button class="btn sm" data-a="mute">🔇 Ton aus</button>':''}${ctrl()&&live?'<button class="btn sm" data-a="pult">🎛 Spielstand-Pult</button>':''}</div></div>
    <div style="display:grid;gap:14px;align-content:start">
     <div class="card"><div class="seg" style="width:100%"><button data-a="wtab" data-t="tick" class="${S.wtab=='tick'?'on':''}" style="flex:1">Ticker</button><button data-a="wtab" data-t="chat" class="${S.wtab=='chat'?'on':''}" style="flex:1">Chat</button></div>
      <ul class="feed" id="tick" ${S.wtab=='tick'?'':'hidden'}></ul>
      <div ${S.wtab=='chat'?'':'hidden'}><ul class="feed chat" id="chat"></ul><form class="row" id="cf" style="margin-top:12px"><input id="ci" placeholder="Nachricht …" maxlength="200" style="flex:1" aria-label="Chat-Nachricht"><button class="btn red">Senden</button></form></div></div>
+    <div id="gcards" style="display:grid;gap:14px"></div>
     <div class="card small"><b>📍 ${esc(g.v||'–')}</b><div class="mut" style="margin-top:4px">${modeOf(g)=='free'?'Max. 30 Minuten, keine Drittel':'2 Drittel'}</div></div></div></div>
-  <p class="note">Spielstand, Uhr, Ticker, Torbanner, Chat und Zuschauerzahl laufen in Echtzeit auf allen Geräten, die diese Seite offen haben. Das Videobild braucht später einen Streaming-Dienst.</p>`;
+  <p class="note">Spielstand, Uhr, Ticker, Torbanner, Chat und Zuschauerzahl laufen in Echtzeit auf allen Geräten, die diese Seite offen haben. ${CFG.worker?'Das Video kommt live direkt vom Handy des Admins.':'Das Live-Video wird aktiv, sobald der Video-Server eingerichtet ist.'}</p>`;
   $('cf').onsubmit=e=>{e.preventDefault();const t=$('ci').value.trim();if(!t)return;$('ci').value='';sendChat(t)};
+  setTimeout(paintGameCards,0);syncPull();
   attach($('wv'));lastRev=-1;paintWatch();paintChat();paintConn();
 }
 let lastRev=-1;
 function paintWatch(){
   const g=gameOf(S.gid),o=$('wov');if(!o||!g)return;
   o.innerHTML=overlay(g);
-  const v=$('wv');if(v)v.hidden=!(ST&&ST.gid==g.id&&ST.phase=='live'&&(cam.stream||cam.url));
+  const v=$('wv');if(v)v.hidden=!(ST&&ST.gid==g.id&&ST.phase=='live'&&(cam.stream||cam.url||remote.ms));
+  if(ST&&ST.phase=='ended'&&$('gcards')&&!$('gcards').dataset.e){$('gcards').dataset.e='1';if(ST.key)loadVotes(ST.key);paintGameCards()}
   const rev=ST&&ST.gid==g.id?ST.ev.length+'-'+(ST.rev||0):'x';
   if(rev!==lastRev){lastRev=rev;$('tick').innerHTML=ST&&ST.gid==g.id&&ST.ev.length?ST.ev.map(e=>`<li><span class="tt">${e.k=='info'?'·':esc(e.c)}</span><span class="${e.k=='goal'?'goal':''}">${esc(e.x)}<br><span class="small mut">${ST.mode=='free'?'Spielzeit':esc(PER[e.p]||'')}</span></span></li>`).join(''):'<li class="mut">Noch keine Ereignisse. Sobald der Admin etwas drückt, erscheint es hier sofort.</li>'}
 }
@@ -732,7 +764,7 @@ function sendChat(t){
   else{seen.add(id);chat.push({nick:S.name,t,me:true});paintChat()}
 }
 function burst(e){const f=$('fl');if(!f)return;const b=document.createElement('b');b.textContent=e;b.style.left=Math.random()*30+'px';f.appendChild(b);setTimeout(()=>b.remove(),2200)}
-function attach(v){if(!v)return;if(cam.stream){v.srcObject=cam.stream}else if(cam.url){v.srcObject=null;v.src=cam.url;v.loop=true}else return;v.muted=true;v.play().catch(()=>{})}
+function attach(v){if(!v)return;if(cam.stream){v.srcObject=cam.stream}else if(cam.url){v.srcObject=null;v.src=cam.url;v.loop=true}else if(v.id=='wv'&&remote.ms){v.srcObject=remote.ms}else return;if(v.id!='wv'||cam.stream||cam.url)v.muted=true;v.play().catch(()=>{})}
 
 /* ---------- Kamera ---------- */
 async function startCam(){
@@ -744,11 +776,12 @@ async function startCam(){
   }catch(e){cam.err='blocked'}
   attach($('cv'));attach($('wv'));$('cv').hidden=!(cam.stream||cam.url);renderCamMsg();
 }
-function openCam(gid,obj){
+function openCam(gid,obj,nocam){
   const g=obj||gameOf(gid)||nextStream();
-  if(!ST||ST.phase=='ended'||(ST.gid!=g.id&&!isLive(gameOf(ST.gid)))){ST=fresh(g);S.gid=g.id;broadcast()}else S.gid=ST.gid;
-  $('cam').hidden=false;document.body.style.overflow='hidden';
-  if(!cam.stream&&!cam.url)startCam();else{attach($('cv'));$('cv').hidden=false;renderCamMsg()}
+  if(!ST||ST.phase=='ended'||(ST.gid!=g.id&&!isLive(gameOf(ST.gid)))){ST=fresh(g);S.gid=g.id;stat={peak:0,sum:0,n:0,samples:[],last:0};broadcast()}else S.gid=ST.gid;
+  $('cam').hidden=false;document.body.style.overflow='hidden';S.nocam=!!nocam;
+  if(nocam){$('cv').hidden=true;$('camMsg').innerHTML=''}
+  else if(!cam.stream&&!cam.url)startCam();else{attach($('cv'));$('cv').hidden=false;renderCamMsg()}
   renderCamBar();paintCam();
 }
 function closeCam(){$('cam').hidden=true;$('sheet').hidden=true;document.body.style.overflow='';rerender()}
@@ -768,18 +801,20 @@ function paintCam(){
 function renderCamBar(){
   if(!ST)return;const g=gameOf(ST.gid),p=ST.phase,H=esc(ab(g.h)),A=esc(ab(g.a)),free=ST.mode=='free';
   let h='';
+  if(!iOwn()&&p!='ended'){$('camBar').innerHTML=`<div class="cb"><button class="btn dark" disabled>Den Spielstand steuert gerade ein anderer Admin.${S.nocam?'':' Du filmst.'}</button><button class="btn red" data-a="takeover">Steuerung übernehmen</button><button class="btn dark" data-a="close">Minimieren</button></div>`;return}
   if(p=='setup')h=`<div class="cb"><button class="btn dark" data-a="flip">🔄 Kamera</button><button class="btn dark" data-a="close">Schliessen</button><button class="btn red big2" data-a="start">● Jetzt live gehen</button></div>`;
   else if(p=='adIn'||p=='adOut')h=`<div class="cb"><button class="btn dark" disabled>${p=='adIn'?'Intro-Werbung läuft – gleich bist du live':'Outro-Werbung läuft'}</button></div>`;
   else if(p=='live'){
     const fresh0=ST.el==0&&ST.per==0&&!ST.run;
     h=`<div class="cb">${ST.run?'<button class="btn white big2" data-a="pause">⏸ Zeit stopp</button>':`<button class="btn red big2" data-a="go">▶ ${fresh0?'Spiel gestartet':'Zeit weiter'}</button>`}
       ${free?'':`<button class="btn dark" data-a="next" ${ST.per!=0?'disabled':''}>2. Drittel ▸</button>`}
-      <label class="nr">Nr.<input id="nr" inputmode="numeric" maxlength="2" value="${esc(S.nr)}" placeholder="–" aria-label="Rückennummer Torschütze"></label></div>
+      ${playersOf(teamOf(g)).length?`<label class="nr" style="padding-right:4px">⚽<select id="sc" aria-label="Torschütze Grizzlys" style="border:0;background:transparent;min-height:54px;padding:0 4px;font-weight:700"><option value="">Torschütze …</option>${playersOf(teamOf(g)).map(x=>`<option ${S.sc==pLabel(x)?'selected':''}>${esc(pLabel(x))}</option>`).join('')}</select></label>`:`<label class="nr">Nr.<input id="nr" inputmode="numeric" maxlength="2" value="${esc(S.nr)}" placeholder="–" aria-label="Rückennummer Torschütze"></label>`}</div>
      <div class="cb"><button class="btn red" data-a="goal" data-s="h">⚽ TOR ${H}</button><button class="btn red" data-a="goal" data-s="a">⚽ TOR ${A}</button>
       <button class="btn" data-a="pen" data-s="h">2' ${H}</button><button class="btn" data-a="pen" data-s="a">2' ${A}</button><button class="btn" data-a="chance">⭐ Chance</button></div>`;
   } else h=`<div class="cb"><button class="btn red" data-a="close">Schliessen</button></div>`;
   $('camBar').innerHTML=h;
   const nr=$('nr');if(nr)nr.oninput=()=>S.nr=nr.value.replace(/\D/g,'');
+  const sc=$('sc');if(sc)sc.onchange=()=>S.sc=sc.value;
 }
 function renderSheet(){
   const g=gameOf(ST.gid),H=esc(ab(g.h)),A=esc(ab(g.a)),live=ST.phase=='live',free=ST.mode=='free';
@@ -790,7 +825,8 @@ function renderSheet(){
    <button class="btn dark" data-a="len">Drittel: ${ST.len/60} Min.</button>`}
    <button class="btn dark" data-a="undo" ${!live?'disabled':''}>Letztes Tor zurück</button><button class="btn dark" data-a="fin" ${!live?'disabled':''}>Abpfiff (Interviews)</button>
    <button class="btn dark" data-a="mode">Modus: ${free?'nur Zeit':'2 Drittel'}</button><button class="btn dark" data-a="fast">Test-Tempo: ${ST.fast?'an':'aus'}</button>
-   <button class="btn dark" data-a="flip" ${rec?'disabled':''}>🔄 Kamera wechseln</button><button class="btn dark" data-a="close">Pult minimieren</button>
+   <button class="btn dark" data-a="flip" ${rec||S.nocam?'disabled':''}>🔄 Kamera wechseln</button><button class="btn dark" data-a="close">Pult minimieren</button>
+   ${iOwn()?'':'<button class="btn dark" data-a="takeover">Steuerung übernehmen</button>'}
    <button class="btn red" data-a="stop" ${!live?'disabled':''} style="grid-column:1/-1">■ Livestream beenden</button></div>`;
 }
 function customForm(kid,ph,pa){
@@ -803,12 +839,177 @@ function customForm(kid,ph,pa){
   $('cfm').onsubmit=e=>{e.preventDefault();const g={id:'c'+now().toString(36),d:new Date().toISOString(),h:$('ch').value.trim().slice(0,40),a:$('ca').value.trim().slice(0,40),lg:kid?'Nachwuchs · '+kid:'Freundschaftsspiel',v:'',stream:1,mode:$('cm').value};$('modal').hidden=true;ST=null;openCam(g.id,g)};
 }
 
+/* ---------- Erweiterungen: Video, Spieler, Tippspiel, Statistik, Sponsoren ---------- */
+const DEV=Math.random().toString(36).slice(2,10)+now().toString(36);
+const ADMIN_CODE='81b11d9a3c551d4e12da77e99024b17ab51a147f5dc327074604922c88498547';
+let CFG={worker:'',r2:0},pub=null,remote={pc:null,ms:null,key:''},stat={peak:0,sum:0,n:0,samples:[],last:0};
+S.players=[];S.spons=[];S.shared=[];S.video=null;S.tips=[];S.votes=[];S.news=null;S.cals=null;
+async function loadCfg(){try{const r=await fetch('config.json',{cache:'no-cache'});if(r.ok){const j=await r.json();if(j&&typeof j.worker=='string'&&/^https:\/\/[a-z0-9.-]+\.workers\.dev$/.test(j.worker))CFG=j}}catch(e){}}
+async function loadStatic(){
+  try{const r=await fetch('data/news.json',{cache:'no-cache'});if(r.ok){const j=await r.json();if(j&&Array.isArray(j.news)&&j.news.length>=3)S.news=j.news}}catch(e){}
+  try{const r=await fetch('data/calendars.json',{cache:'no-cache'});if(r.ok)S.cals=await r.json()}catch(e){}
+}
+const keyOf=g=>g.test?'test-'+now().toString(36):String(g.id).startsWith('c')?String(g.id):g.id+'-'+String(g.d).slice(0,10);
+const teamOf=g=>g?(g.test?'Grizzlys Herren':isG(g.h)?gName(g.h):isG(g.a)?gName(g.a):gName(g.h)):'';
+const iOwn=()=>!!ST&&(!ST.owner||ST.owner===DEV);
+const playersOf=t=>S.players.filter(p=>p.team===t).sort((a,b)=>(a.nr??999)-(b.nr??999)||a.name.localeCompare(b.name));
+const pLabel=p=>(p.nr!=null?'#'+p.nr+' ':'')+p.name;
+async function loadExtras(){
+  if(!sb)return;
+  try{const {data}=await sb.from('players').select('id,team,nr,name').order('team');S.players=data||[]}catch(e){}
+  try{const {data}=await sb.storage.from('sponsoren').list('',{limit:50,sortBy:{column:'name',order:'asc'}});S.spons=(data||[]).filter(f=>f.name&&!f.name.startsWith('.')).map(f=>({name:f.name,url:sb.storage.from('sponsoren').getPublicUrl(f.name).data.publicUrl,video:/\.(mp4|webm|mov)$/i.test(f.name)}))}catch(e){}
+  try{const {data}=await sb.from('games_played').select('*').order('created_at',{ascending:false}).limit(60);S.shared=data||[]}catch(e){}
+  try{const {data}=await sb.from('live_state').select('state').eq('id','video').maybeSingle();if(data&&data.state)onVideo(data.state)}catch(e){}
+  if(['replays','replay','watch'].includes(view()))rerender();
+}
+/* Cloudflare Realtime */
+async function cfApi(path,method,body){
+  const {data}=await sb.auth.getSession();const tok=data&&data.session&&data.session.access_token;
+  const r=await fetch(CFG.worker+path,{method,headers:{authorization:'Bearer '+tok,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});
+  const j=await r.json().catch(()=>({}));if(!r.ok||j.errorCode||j.error)throw new Error(j.errorDescription||j.error||('HTTP '+r.status));return j;
+}
+const ICE=[{urls:'stun:stun.cloudflare.com:3478'}];
+async function publish(){
+  if(pub||!CFG.worker||!sb||!cam.stream)return;
+  pub={pc:null,busy:true};
+  try{
+    const pc=new RTCPeerConnection({iceServers:ICE,bundlePolicy:'max-bundle'});pub.pc=pc;
+    const s=await cfApi('/sfu/session','POST');
+    const trs=cam.stream.getTracks().map(t=>pc.addTransceiver(t,{direction:'sendonly'}));
+    for(const t of trs)if(t.sender.track.kind=='video'){try{const p=t.sender.getParameters();p.encodings=[{maxBitrate:2500000}];await t.sender.setParameters(p)}catch(e){}}
+    await pc.setLocalDescription(await pc.createOffer());
+    const names=trs.map(t=>t.sender.track.kind+'-'+t.mid+'-'+DEV);
+    const res=await cfApi('/sfu/tracks','POST',{session:s.sessionId,sessionDescription:{type:'offer',sdp:pc.localDescription.sdp},tracks:trs.map((t,i)=>({location:'local',mid:t.mid,trackName:names[i]}))});
+    await pc.setRemoteDescription(new RTCSessionDescription(res.sessionDescription));
+    pub.s=s.sessionId;pub.names=names;pub.busy=false;
+    await sb.from('live_state').upsert({id:'video',state:{on:true,s:s.sessionId,t:names,gid:ST?ST.gid:'',sentAt:now()},updated_at:new Date().toISOString()});
+    toast('Video ist live bei allen Zuschauern.');
+  }catch(e){console.warn(e);toast('Video konnte nicht gesendet werden: '+e.message);try{pub.pc&&pub.pc.close()}catch(x){}pub=null}
+}
+async function unpublish(){
+  if(!pub)return;const p=pub;pub=null;
+  try{p.pc&&p.pc.close()}catch(e){}
+  if(sb)try{await sb.from('live_state').upsert({id:'video',state:{on:false,sentAt:now()},updated_at:new Date().toISOString()})}catch(e){}
+}
+function onVideo(v){S.video=v&&typeof v=='object'?v:null;syncPull()}
+function closePull(){try{remote.pc&&remote.pc.close()}catch(e){}remote={pc:null,ms:null,key:''};const w=$('wv');if(w&&!cam.stream&&!cam.url){w.srcObject=null}}
+async function syncPull(){
+  const v=S.video;
+  if(cam.stream||!CFG.worker||!sb||!sbUid||!v||!v.on||!Array.isArray(v.t)||!v.s){if(remote.pc)closePull();return}
+  if(remote.key===v.s)return;
+  closePull();remote.key=v.s;
+  try{
+    const pc=new RTCPeerConnection({iceServers:ICE,bundlePolicy:'max-bundle'});remote.pc=pc;const ms=new MediaStream();remote.ms=ms;
+    pc.ontrack=e=>{ms.addTrack(e.track);const w=$('wv');if(w){w.srcObject=ms;w.play().catch(()=>{})}};
+    const s=await cfApi('/sfu/session','POST');
+    const res=await cfApi('/sfu/tracks','POST',{session:s.sessionId,tracks:v.t.slice(0,4).map(n=>({location:'remote',sessionId:v.s,trackName:String(n)}))});
+    if(res.requiresImmediateRenegotiation||res.sessionDescription){
+      await pc.setRemoteDescription(new RTCSessionDescription(res.sessionDescription));
+      const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
+      await cfApi('/sfu/renegotiate','PUT',{session:s.sessionId,sessionDescription:{type:'answer',sdp:pc.localDescription.sdp}});
+    }
+  }catch(e){console.warn(e);remote.key='';setTimeout(syncPull,5000)}
+}
+/* Aufnahme hochladen (in Teilen von 20 MB) */
+async function uploadRec(blob,key){
+  if(!blob||!CFG.worker||!CFG.r2)return null;
+  const PART=20*1024*1024;
+  const st=await cfApi('/upload/start?key='+key,'POST');
+  const {data}=await sb.auth.getSession();const tok=data.session.access_token;const parts=[];
+  for(let i=0,n=1;i<blob.size;i+=PART,n++){
+    toast('Aufnahme wird hochgeladen … '+Math.min(100,Math.round(i/blob.size*100))+'%');
+    const r=await fetch(CFG.worker+'/upload/part?key='+key+'&uploadId='+encodeURIComponent(st.uploadId)+'&n='+n,{method:'PUT',headers:{authorization:'Bearer '+tok},body:blob.slice(i,i+PART)});
+    const j=await r.json();if(!r.ok)throw new Error(j.error||'Upload');parts.push({partNumber:j.partNumber||n,etag:j.etag});
+  }
+  const done=await cfApi('/upload/done?key='+key+'&uploadId='+encodeURIComponent(st.uploadId),'POST',{parts});
+  return done.url;
+}
+async function saveGame(final){
+  if(!sb||!ctrl()||!ST||!ST.key)return;
+  const g=gameOf(ST.gid);if(!g)return;
+  const row={key:ST.key,team:teamOf(g),home:gName(g.h),away:gName(g.a),h:ST.h,a:ST.a,events:[...ST.ev].reverse().filter(e=>e.k!='info').slice(0,200),duration:Math.floor(sSec()),test:!!g.test};
+  try{await sb.from('games_played').upsert(row)}catch(e){}
+  if(final){
+    let url=null;
+    try{url=await uploadRec(S.recBlob,ST.key.replace(/[^a-z0-9-]/gi,'').toLowerCase().slice(0,60)+'-'+now().toString(36)+'.webm')}catch(e){toast('Upload fehlgeschlagen: '+e.message)}
+    if(url){try{await sb.from('games_played').update({video:url}).eq('key',row.key)}catch(e){}toast('Aufnahme gespeichert. Alle Fans sehen jetzt die Highlights.')}
+    saveStats(true);loadExtras();
+  }
+}
+function sampleStats(force){
+  if(!ST||ST.phase!='live'||!iOwn())return;
+  if(!force&&now()-stat.last<30000)return;stat.last=now();
+  const v=S.peers||1;stat.peak=Math.max(stat.peak,v);stat.sum+=v;stat.n++;stat.samples.push([Math.floor(sSec()/60),v]);if(stat.samples.length>300)stat.samples.shift();
+  saveStats(false);
+}
+async function saveStats(){
+  if(!sb||!ST||!ST.key||!stat.n)return;const g=gameOf(ST.gid);
+  try{await sb.from('stream_stats').upsert({game_key:ST.key,title:g?gName(g.h)+' – '+gName(g.a):'',peak:stat.peak,avg:Math.round(stat.sum/stat.n*10)/10,minutes:Math.floor(sSec()/60),samples:stat.samples,updated_at:new Date().toISOString()})}catch(e){}
+}
+/* Tippspiel und Spieler des Spiels */
+async function loadTips(key){if(!sb)return;try{const {data}=await sb.from('tips').select('game_key,user_id,name,h,a');S.tips=data||[]}catch(e){}if(key)paintGameCards()}
+async function loadVotes(key){if(!sb||!key)return;try{const {data}=await sb.from('votes').select('game_key,user_id,player').eq('game_key',key);S.votes=data||[]}catch(e){}paintGameCards()}
+function tipCard(g){
+  const key=keyOf(g),mine=S.tips.find(t=>t.game_key==key&&t.user_id==sbUid),n=S.tips.filter(t=>t.game_key==key).length,locked=S.shared.some(x=>x.key==key)||(ST&&ST.gid==g.id&&['live','adOut','ended'].includes(ST.phase));
+  return`<div class="card"><h3>🎯 Tippspiel</h3><p class="small mut" style="margin:6px 0 12px">Tipp das Resultat. Exakt: 3 Punkte, richtige Differenz: 2, richtiger Sieger: 1. ${n} ${n==1?'Tipp':'Tipps'} bisher.</p>
+   ${locked?`<p style="margin:0">${mine?`Dein Tipp: <b>${+mine.h}:${+mine.a}</b>`:'Das Spiel hat begonnen, Tipps sind geschlossen.'}</p>`:
+   `<form class="row" id="tipf" style="flex-wrap:nowrap"><span class="small" style="flex:1;min-width:0">${esc(ab(g.h))}</span><input id="th" type="number" min="0" max="50" inputmode="numeric" required value="${mine?+mine.h:''}" style="width:64px;text-align:center"><b>:</b><input id="ta" type="number" min="0" max="50" inputmode="numeric" required value="${mine?+mine.a:''}" style="width:64px;text-align:center"><span class="small" style="flex:1;min-width:0;text-align:right">${esc(ab(g.a))}</span></form>
+    <button class="btn red" data-a="tipsave" data-k="${esc(key)}" style="margin-top:10px;width:100%">${mine?'Tipp ändern':'Tipp abgeben'}</button>`}</div>`;
+}
+function potmCard(key,team,scorers){
+  let opts=playersOf(team).map(pLabel);if(!opts.length)opts=[...new Set(scorers||[])];
+  if(!opts.length)return'';
+  const mine=S.votes.find(v=>v.user_id==sbUid),cnt={};S.votes.forEach(v=>cnt[v.player]=(cnt[v.player]||0)+1);const tot=S.votes.length||1;
+  return`<div class="card"><h3>🏆 Spieler des Spiels</h3><p class="small mut" style="margin:6px 0 12px">${mine?'Danke für deine Stimme! So steht es:':'Wer war heute der Beste? Eine Stimme pro Person.'}</p>
+   <div style="display:grid;gap:8px">${opts.slice(0,30).map(o=>{const c=cnt[o]||0,pc=Math.round(c/tot*100);return mine?`<div><div class="row" style="justify-content:space-between"><span class="small ${mine.player==o?'gb':''}">${esc(o)}</span><span class="small mut">${c}</span></div><div style="height:6px;border-radius:3px;background:var(--s2);margin-top:4px"><div style="height:100%;width:${pc}%;background:var(--red);border-radius:3px"></div></div></div>`:`<button class="btn" data-a="vote" data-k="${esc(key)}" data-p="${esc(o)}" style="justify-content:flex-start">${esc(o)}</button>`}).join('')}</div></div>`;
+}
+function paintGameCards(){
+  const box=$('gcards');if(!box)return;const g=gameOf(S.gid);if(!g||!sb||!sbUid){box.innerHTML='';return}
+  let h='';
+  const ended=ST&&ST.gid==g.id&&ST.phase=='ended';
+  if(!g.test&&!String(g.id).startsWith('c')&&!ended)h+=tipCard(g);
+  if(ended&&!g.test){const sc=ST.ev.filter(e=>e.k=='goal'&&e.sc&&e.s==(isG(g.h)?'h':'a')).map(e=>e.sc);h+=potmCard(ST.key,teamOf(g),sc)}
+  box.innerHTML=h;
+}
+function tipPoints(t,r){if(r.h==null)return 0;if(t.h==r.h&&t.a==r.a)return 3;if(t.h-t.a==r.h-r.a)return 2;if(Math.sign(t.h-t.a)==Math.sign(r.h-r.a))return 1;return 0}
+function leaderboard(){
+  const res={};S.shared.filter(x=>!x.test).forEach(x=>res[x.key]=x);const tab={};
+  S.tips.forEach(t=>{const r=res[t.game_key];if(!r)return;const o=tab[t.user_id]=tab[t.user_id]||{name:t.name,p:0,n:0,ex:0};const p=tipPoints(t,r);o.p+=p;o.n++;if(p==3)o.ex++});
+  return Object.entries(tab).map(([u,o])=>({...o,me:u==sbUid})).sort((a,b)=>b.p-a.p||b.ex-a.ex).slice(0,20);
+}
+function topscorers(){
+  const t={};S.shared.filter(x=>!x.test).forEach(g=>(g.events||[]).forEach(e=>{if(e.k=='goal'&&e.sc){const k=g.team;(t[k]=t[k]||{})[e.sc]=(t[k][e.sc]||0)+1}}));
+  return Object.entries(t).map(([team,m])=>({team,list:Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,5)}));
+}
+function sharedReplays(){
+  return S.shared.map(x=>({id:'s-'+x.key,key:x.key,shared:1,g:{h:x.home,a:x.away,lg:x.test?'Teststream':''},mode:(x.events||[]).some(e=>e.p>0)?'halves':'free',h:x.h,a:x.a,date:new Date(x.created_at).toLocaleDateString('de-CH'),dur:Math.max(30,x.duration||30),ev:x.events||[],src:typeof x.video=='string'&&/^https:\/\//.test(x.video)?x.video:null,test:x.test}));
+}
+/* PWA */
+let installEvt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});
+if('serviceWorker' in navigator&&location.protocol=='https:'&&!(typeof claude!='undefined'&&claude.use))navigator.serviceWorker.register('sw.js').catch(()=>{});
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function installCard(){
+  if(isStandalone())return'';
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  return`<div class="card row" style="justify-content:space-between;gap:14px"><div class="row" style="flex-wrap:nowrap;gap:12px">${BEAR(44)}<div><b>Grizzlys Live als App</b><div class="small mut">${ios?'In Safari unten auf «Teilen» tippen und dann «Zum Home-Bildschirm».':'Mit Logo auf dem Homescreen, Vollbild und schnellem Start.'}</div></div></div>${ios?'':'<button class="btn red sm" data-a="install">Installieren</button>'}</div>`;
+}
+function calModal(team){
+  const c=S.cals;$('modal').hidden=false;
+  const base=location.origin+location.pathname.replace(/[^/]*$/,'')+'calendar/';
+  const list=c?[{team:'Alle Grizzlys-Spiele',file:c.all.file,n:c.all.n},...c.teams]:[];
+  const show=team?list.filter(x=>x.team==team):list;
+  $('modal').innerHTML=`<div class="card" style="width:min(520px,100%);max-height:85vh;overflow:auto;display:grid;gap:12px"><div class="row" style="justify-content:space-between"><h2 class="w" style="font-size:22px">📅 Kalender abonnieren</h2><button class="btn ghost sm" data-a="modalx">Schliessen</button></div>
+   <p class="small mut" style="margin:0">Ein Tipp, und alle Spiele landen in deinem Handy-Kalender. Neue Spiele und Resultate kommen automatisch dazu.</p>
+   ${show.length?show.map(x=>`<div class="row" style="justify-content:space-between;border-top:1px solid #ffffff10;padding-top:10px"><div><b>${esc(x.team)}</b><div class="small mut">${+x.n} Spiele</div></div><div class="row"><a class="btn red sm" href="${esc(base.replace(/^https:/,'webcal:')+x.file)}">Abonnieren</a><button class="btn ghost sm" data-a="copy" data-t="${esc(base+x.file)}">Link</button></div></div>`).join(''):'<p class="mut">Die Kalender werden gerade erstellt. Schau in ein paar Minuten nochmals.</p>'}</div>`;
+}
+
 /* ---------- Aufnahme & Highlights ---------- */
 function startRec(){chunks=[];rec=null;if(!cam.stream||!window.MediaRecorder)return;
-  try{rec=new MediaRecorder(cam.stream);rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);rec.onstop=()=>{S.recUrl=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType||'video/webm'}));rec=null;finishCut()};rec.start(1000)}catch(e){rec=null}}
-function stopRec(){S.recUrl=null;if(rec&&rec.state!='inactive')rec.stop();else setTimeout(finishCut,0)}
-function finishCut(){setTimeout(()=>{if(!ST)return;addReplay(S.recUrl||cam.url||null);ST.saved=true;broadcast();if(cam.stream){cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null}rerender();renderCamBar();paintCam()},3500)}
-function addReplay(src){const g=gameOf(ST.gid);S.replays.unshift({id:'r'+now(),key:ST.gid+ST.ss,g:{h:g.h,a:g.a,lg:g.lg},mode:ST.mode,h:ST.h,a:ST.a,date:new Date().toLocaleDateString('de-CH'),dur:Math.max(30,Math.floor(sSec())),ev:[...ST.ev].reverse().filter(e=>e.k!='info'),src})}
+  try{try{rec=new MediaRecorder(cam.stream,{videoBitsPerSecond:1200000,audioBitsPerSecond:64000})}catch(x){rec=new MediaRecorder(cam.stream)}rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);rec.onstop=()=>{S.recBlob=new Blob(chunks,{type:rec.mimeType||'video/webm'});S.recUrl=URL.createObjectURL(S.recBlob);rec=null;finishCut()};rec.start(1000)}catch(e){rec=null}}
+function stopRec(){S.recUrl=null;S.recBlob=null;if(rec&&rec.state!='inactive')rec.stop();else setTimeout(finishCut,0)}
+function finishCut(){unpublish();setTimeout(()=>{if(!ST)return;addReplay(S.recUrl||cam.url||null);ST.saved=true;broadcast();saveGame(true);if(cam.stream){cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null}rerender();renderCamBar();paintCam()},3500)}
+function addReplay(src){const g=gameOf(ST.gid);S.replays.unshift({id:'r'+now(),key:ST.key,g:{h:g.h,a:g.a,lg:g.lg},mode:ST.mode,h:ST.h,a:ST.a,date:new Date().toLocaleDateString('de-CH'),dur:Math.max(30,Math.floor(sSec())),ev:[...ST.ev].reverse().filter(e=>e.k!='info'),src})}
 
 /* ---------- Aktionen ---------- */
 function addEv(k,x,s){ST.ev.unshift({t:Math.floor(sSec()),c:mmss(clock()),p:ST.per,k,x:String(x).slice(0,80),s});ST.rev=(ST.rev||0)+1}
@@ -851,10 +1052,26 @@ function act(a,el){
    case'stopplay':{S.sim=null;const v=$('rv');if(v)v.pause();rReplay();return}
    case'seek':{const v=$('rv');if(v){v.hidden=false;v.currentTime=+d.t;v.play().catch(()=>{})}return}
   }
+  if(a=='install'){if(installEvt){installEvt.prompt();installEvt=null}else toast('Im Browser-Menü «Zum Startbildschirm hinzufügen» wählen.');return}
+  if(a=='cal'){calModal(d.t);return}
+  if(a=='copy'){try{navigator.clipboard.writeText(d.t);toast('Link kopiert.')}catch(e){toast(d.t)}return}
+  if(a=='mute'){const w=$('wv');if(w){w.muted=!w.muted;w.play().catch(()=>{});el.textContent=w.muted?'🔇 Ton aus':'🔊 Ton an'}return}
+  if(a=='tipsave'){const h=+$('th').value,aa=+$('ta').value;if(!sb||!sbUid||!(h>=0&&aa>=0)){toast('Bitte beide Zahlen eingeben.');return}
+    sb.from('tips').upsert({game_key:d.k,name:S.name.slice(0,40),h:Math.min(50,h|0),a:Math.min(50,aa|0)}).then(({error})=>{toast(error?'Tipp konnte nicht gespeichert werden.':'Tipp gespeichert!');loadTips(S.gid)});return}
+  if(a=='vote'){if(!sb||!sbUid)return;sb.from('votes').upsert({game_key:d.k,player:d.p.slice(0,60)}).then(({error})=>{toast(error?'Stimme konnte nicht gespeichert werden.':'Danke für deine Stimme!');loadVotes(d.k)});return}
+  if(a=='pult'){openCam(S.gid,null,true);return}
+  if(a=='padd'){const t=$('pteam').value,nr=$('pnr').value.trim(),nm=$('pname').value.trim();if(!nm){toast('Bitte einen Namen eingeben.');return}
+    sb.from('players').insert({team:t,nr:nr===''?null:Math.max(0,Math.min(99,nr|0)),name:nm.slice(0,40)}).then(({error})=>{if(error)toast('Konnte nicht speichern. Ist das Datenbank-Update 2 ausgeführt?');else{S.pteam=t;loadExtras().then(rHome)}});return}
+  if(a=='pdel'){sb.from('players').delete().eq('id',+d.id).then(()=>loadExtras().then(rHome));return}
+  if(a=='aadd'){const em=$('aemail').value.trim();if(!em)return;sb.rpc('add_admin',{p_email:em}).then(({data,error})=>{toast(error?'Fehler: '+error.message:data=='ok'?'Admin hinzugefügt. Der Admin-Code ist derselbe.':data);loadAdmins()});return}
+  if(a=='adel'){confirmBox('Admin entfernen?',d.t+' ist danach kein Admin mehr.',()=>sb.rpc('remove_admin',{p_email:d.t}).then(({data,error})=>{toast(error?'Fehler: '+error.message:data=='ok'?'Entfernt.':data);loadAdmins()}));return}
+  if(a=='sdel'){confirmBox('Sponsor-Clip löschen?',d.t,()=>sb.storage.from('sponsoren').remove([d.t]).then(()=>loadExtras().then(rHome)));return}
   if(!ST||!ctrl())return;
+  if(a=='takeover'){ST.owner=DEV;S.follow=false;broadcast();renderCamBar();paintCam();if(!$('sheet').hidden)renderSheet();toast('Du steuerst jetzt den Spielstand.');return}
+  if(!iOwn()){toast('Ein anderer Admin steuert gerade. Tippe auf «Steuerung übernehmen».');return}
   switch(a){
-   case'start':ST.ad=AD;ST.adAt=now();setPhase('adIn');return;
-   case'stop':setRun(false);$('sheet').hidden=true;ST.ss=sSec();ST.ad=AD;ST.adAt=now();setPhase('adOut');return;
+   case'start':ST.ad=AD;ST.adAt=now();ST.adI=Math.floor(Math.random()*1000);setPhase('adIn');return;
+   case'stop':setRun(false);$('sheet').hidden=true;ST.ss=sSec();ST.ad=AD;ST.adAt=now();ST.adI++;sampleStats(true);setPhase('adOut');return;
    case'go':setRun(true);addEv('info',ST.el?'Zeit läuft wieder':'Anpfiff'+(ST.mode=='free'?'':' – '+PER[ST.per]));break;
    case'pause':setRun(false);addEv('info','Zeit gestoppt bei '+mmss(clock()));break;
    case'next':setRun(false);addEv('info','1. Drittel beendet');ST.per=1;ST.el=0;break;
@@ -862,7 +1079,7 @@ function act(a,el){
    case'ps':setRun(false);ST.per=3;addEv('info','Penaltyschiessen');break;
    case'psg':addEv('chance','Penalty verwandelt – '+nm(d.s),d.s);break;
    case'fin':setRun(false);addEv('info','Abpfiff '+ST.h+':'+ST.a+' · Interviews folgen');break;
-   case'goal':{d.s=='h'?ST.h++:ST.a++;const n=isG(nm(d.s))&&S.nr?' – Nr. '+S.nr:'';addEv('goal','Tor '+nm(d.s)+n,d.s);ST.ban={t:'TOR '+ab(nm(d.s))+'!',s:(n?n.slice(3)+' · ':'')+ST.h+':'+ST.a,until:sSec()+5};S.nr='';break}
+   case'goal':{d.s=='h'?ST.h++:ST.a++;const gs=isG(nm(d.s)),sc=gs&&S.sc?S.sc:'',n=gs?(sc?' – '+sc:S.nr?' – Nr. '+S.nr:''):'';addEv('goal','Tor '+nm(d.s)+n,d.s);if(sc)ST.ev[0].sc=sc;else if(gs&&S.nr)ST.ev[0].sc='#'+S.nr;ST.ban={t:'TOR '+ab(nm(d.s))+'!',s:(n?n.slice(3)+' · ':'')+ST.h+':'+ST.a,until:sSec()+5};S.nr='';S.sc='';break}
    case'undo':{const i=ST.ev.findIndex(e=>e.k=='goal');if(i>=0){const x=ST.ev.splice(i,1)[0];x.s=='h'?ST.h--:ST.a--;ST.ban=null;ST.rev++}break}
    case'pen':ST.pens.push({s:d.s,end:clock()+120});addEv('pen','2 Min. '+nm(d.s),d.s);break;
    case'chance':addEv('chance','Gute Chance ⭐');break;
@@ -877,11 +1094,14 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
 /* ---------- Takt ---------- */
 let lastB=0;
 setInterval(()=>{
-  if(ST&&ctrl()){
-    if((ST.phase=='adIn'||ST.phase=='adOut')&&adLeft()<=0){if(ST.phase=='adIn'){ST.ss=0;ST.ssAt=now();setPhase('live');startRec()}else{setPhase('ended');stopRec()}}
+  if(ST&&ctrl()&&cam.stream&&!S.nocam&&!$('cam').hidden&&['adIn','live'].includes(ST.phase)&&!pub)publish();
+  if(pub&&(!ST||['ended','setup'].includes(ST.phase)))unpublish();
+  if(ST&&ctrl()&&iOwn()){
+    sampleStats(false);
+    if((ST.phase=='adIn'||ST.phase=='adOut')&&adLeft()<=0){if(ST.phase=='adIn'){ST.ss=0;ST.ssAt=now();setPhase('live');if(!S.nocam)startRec();saveGame(false)}else{setPhase('ended');if(S.nocam)finishCut();else stopRec()}}
     if(ST.phase=='live'&&ST.run&&ST.per<3){const free=ST.mode=='free',max=free?1800:ST.per==2?ST.len/4:ST.len;if(clock()>=max){setRun(false);ST.el=max;addEv('info',free?'Spielzeit abgelaufen (30 Min.) – Schlusspfiff':PER[ST.per]+' – Zeit abgelaufen');broadcast();renderCamBar()}}
     ST.pens=ST.pens.filter(p=>p.end>clock());
-    if(now()-lastB>(room?2000:4000)){lastB=now();broadcast()}
+    if(now()-lastB>(room?2000:4000)){lastB=now();broadcast();if(ST.phase=='live'&&now()%60000<4000)saveGame(false)}
   }
   paintCam();
   const v=view();
@@ -899,15 +1119,19 @@ function clips(r,k){
   return[];
 }
 const tot=l=>l.reduce((a,c)=>a+c.len,0);
+function allReps(){const sh=sharedReplays(),keys=new Set(sh.filter(x=>x.src).map(x=>x.key));return[...S.replays.filter(r=>!keys.has(r.key)),...sh.filter(x=>!S.replays.some(r=>r.key==x.key&&!x.src))]}
 function rReplays(){
+  const R=allReps();
   $('app').innerHTML=`<h1 class="w">Highlights</h1><p class="mut" style="margin:10px 0 22px;max-width:60ch">Nach jedem Livestream schneidet die KI automatisch alle Tore und guten Chancen zusammen, dazu eine kurze Zusammenfassung und das ganze Spiel.</p>
-  ${S.replays.length?`<div class="games">${S.replays.map(r=>`<div class="scard"><div class="player" style="border-radius:14px;box-shadow:none"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice">${rinkSVG()}</svg><div class="ov"><div class="sb"><div>${esc(ab(r.g.h))}</div><div class="s">${r.h} : ${r.a}</div><div>${esc(ab(r.g.a))}</div></div></div></div>
-   <div><h3>${esc(r.g.h)} – ${esc(r.g.a)}</h3><p class="small mut" style="margin:4px 0 0">${esc(r.date)} · Highlights ${mmss(tot(clips(r,'hl')))} · Kurzfassung ${mmss(tot(clips(r,'sum')))}</p></div>
+  ${R.length?`<div class="games">${R.map(r=>`<div class="scard"><div class="player" style="border-radius:14px;box-shadow:none"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice">${rinkSVG()}</svg><div class="ov"><div class="sb"><div>${esc(ab(r.g.h))}</div><div class="s">${r.h} : ${r.a}</div><div>${esc(ab(r.g.a))}</div></div></div></div>
+   <div><h3>${esc(r.g.h)} – ${esc(r.g.a)}${r.test?' <span class="pill" style="background:#f0b43c;color:#111">TEST</span>':''}</h3><p class="small mut" style="margin:4px 0 0">${esc(r.date)} ·${r.src?' 🎥 Video ·':''} Highlights ${mmss(tot(clips(r,'hl')))} · Kurzfassung ${mmss(tot(clips(r,'sum')))}</p></div>
    <div class="row"><button class="btn red sm" data-a="openrep" data-r="${esc(r.id)}" data-t="hl">Highlights</button><button class="btn sm" data-a="openrep" data-r="${esc(r.id)}" data-t="sum">Zusammenfassung</button><button class="btn ghost sm" data-a="openrep" data-r="${esc(r.id)}" data-t="full">Ganzes Spiel</button></div></div>`).join('')}</div>`
-  :`<div class="hero" style="text-align:center"><div style="font-size:44px">🎬</div><h2 class="w" style="margin-top:8px">Noch keine Highlights</h2><p class="mut" style="max-width:46ch;margin:10px auto 20px">Sobald ein Livestream beendet ist, erscheint das Spiel hier – fertig geschnitten.</p><button class="btn white" data-a="watch" data-g="${nextStream().id}">Zum nächsten Stream</button></div>`}`;
+  :`<div class="hero" style="text-align:center"><div style="font-size:44px">🎬</div><h2 class="w" style="margin-top:8px">Noch keine Highlights</h2><p class="mut" style="max-width:46ch;margin:10px auto 20px">Sobald ein Livestream beendet ist, erscheint das Spiel hier – fertig geschnitten.</p><button class="btn white" data-a="watch" data-g="${nextStream().id}">Zum nächsten Stream</button></div>`}
+  ${(()=>{const lb=leaderboard(),ts=topscorers();return(lb.length||ts.length)?`<section class="sec cols">${lb.length?`<div><h2 class="w" style="margin-bottom:14px">Tipp-Rangliste</h2><div class="card" style="padding:6px 10px"><table class="tbl"><thead><tr><th>#</th><th style="text-align:left">Name</th><th>Tipps</th><th>Exakt</th><th>Pt</th></tr></thead><tbody>${lb.map((o,i)=>`<tr class="${o.me?'gr':''}"><td>${i+1}</td><td style="text-align:left">${esc(o.name)}${o.me?' (du)':''}</td><td>${o.n}</td><td>${o.ex}</td><td><b>${o.p}</b></td></tr>`).join('')}</tbody></table></div></div>`:''}
+   ${ts.length?`<div><h2 class="w" style="margin-bottom:14px">Topskorer</h2><div style="display:grid;gap:12px">${ts.map(t=>`<div class="card"><h3>${esc(t.team)}</h3><div style="display:grid;gap:6px;margin-top:8px">${t.list.map(([n,c],i)=>`<div class="row" style="justify-content:space-between"><span>${i+1}. ${esc(n)}</span><b>${c} ${c==1?'Tor':'Tore'}</b></div>`).join('')}</div></div>`).join('')}</div></div>`:''}</section>`:''})()}`;
 }
 function rReplay(){
-  const r=S.replays.find(x=>x.id==S.rid);if(!r){go('replays');return}
+  const r=allReps().find(x=>x.id==S.rid);if(!r){go('replays');return}
   const list=clips(r,S.rtab),full=S.rtab=='full',cur=S.sim?S.sim.i:-1,chap=full?r.ev:list,PL=r.mode=='free'?['Spielzeit']:PER;
   $('app').innerHTML=`<a href="#replays" class="btn ghost sm">← Alle Highlights</a><h1 class="w" style="margin-top:16px;font-size:clamp(26px,4vw,44px)">${esc(r.g.h)} – ${esc(r.g.a)}</h1><p class="mut" style="margin:8px 0 16px">${esc(r.date)} · Final ${r.h}:${r.a}</p>
   <div class="seg">${[['hl','🤖 KI-Highlights'],['sum','Zusammenfassung'],['full','Ganzes Spiel']].map(([k,n])=>`<button data-a="rtab" data-t="${k}" class="${S.rtab==k?'on':''}">${n}</button>`).join('')}</div>
@@ -923,18 +1147,18 @@ function rReplay(){
   const v=$('rv');if(v&&r.src){v.src=r.src;if(S.sim&&!full)v.addEventListener('loadedmetadata',seekClip,{once:true})}
 }
 function playList(){
-  const r=S.replays.find(x=>x.id==S.rid),list=clips(r,S.rtab);
+  const r=allReps().find(x=>x.id==S.rid),list=clips(r,S.rtab);
   if(S.rtab=='full'){if(r.src){S.sim={i:-1,full:1};rReplay();const v=$('rv');v.hidden=false;v.play().catch(()=>{})}else{S.sim={i:0,in:0,done:0};rReplay()}return}
   if(!list.length)return;S.sim={i:0,in:0,done:0};rReplay();
 }
 function seekClip(){
-  const r=S.replays.find(x=>x.id==S.rid),list=clips(r,S.rtab),v=$('rv'),c=list[S.sim.i];
+  const r=allReps().find(x=>x.id==S.rid),list=clips(r,S.rtab),v=$('rv'),c=list[S.sim.i];
   v.hidden=false;v.currentTime=c.from;v.play().catch(()=>{});
   v.ontimeupdate=()=>{if(!S.sim)return;const pg=$('pg');if(pg)pg.style.width=Math.min(100,(tot(list.slice(0,S.sim.i))+v.currentTime-c.from)/tot(list)*100)+'%';
     if(v.currentTime>=c.from+c.len||v.ended){S.sim.i++;if(S.sim.i>=list.length){S.sim=null;v.pause()}rReplay()}};
 }
 function tickSim(dt){
-  const r=S.replays.find(x=>x.id==S.rid);if(!r||r.src||S.sim.full)return;
+  const r=allReps().find(x=>x.id==S.rid);if(!r||r.src||S.sim.full)return;
   const list=S.rtab=='full'?[{len:r.dur}]:clips(r,S.rtab),sp=S.rtab=='full'?60:3,p=S.sim;
   p.in+=dt*sp;p.done+=dt*sp;
   if(p.in>=list[p.i].len){p.i++;p.in=0;if(p.i>=list.length)S.sim=null;rReplay();return}
@@ -943,8 +1167,9 @@ function tickSim(dt){
 
 rerender();
 initClaude();
-initSupabase();
+loadCfg().then(()=>{initSupabase()});
 loadBesj();
+loadStatic();
 }
 </script>
 </body>
