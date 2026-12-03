@@ -73,7 +73,10 @@ for (const [key, path] of Object.entries(TEAMS)) {
       const ort = txt((li.match(/<strong>Ort:<\/strong>([^<]*)/) || [])[1] || '');
       const gid = (li.match(/game_id=(\d+)/) || [])[1] || null;
       if (parts.length < 2) continue;
-      games.push({ d: date + (time ? 'T' + time.padStart(5, '0') : 'T12:00'), h: parts[0], a: parts[parts.length - 1], lg: comp, v: ort, id: gid, th: sm ? +sm[1] : null, ta: sm ? +sm[2] : null });
+      // Resultat steht direkt hinter dem Gastnamen («Grizzlys Herren 5 2»)
+      let rs = null;const last = parts[parts.length - 1].match(/^(.*?)\s+(\d{1,2})\s*[:\-–]?\s*(\d{1,2})$/);
+      if (last) { parts[parts.length - 1] = last[1].trim(); rs = [+last[2], +last[3]]; }
+      games.push({ d: date + (time ? 'T' + time.padStart(5, '0') : 'T12:00'), h: parts[0], a: parts[parts.length - 1], lg: comp, v: ort, id: gid, th: rs ? rs[0] : sm ? +sm[1] : null, ta: rs ? rs[1] : sm ? +sm[2] : null });
     }
     out.games = out.games || {}; if (games.length) out.games[key] = games;
     console.log(key, games.length, 'Spiele');
