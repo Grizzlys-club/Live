@@ -576,7 +576,7 @@ async function doReset(k){
   }
   if(k=='rep'||k=='all'){S.replays.forEach(r=>{try{if(r.src&&r.src.startsWith('blob:'))URL.revokeObjectURL(r.src)}catch(e){}});S.replays=[];S.recUrl=null;
     if(sb){const {error}=await sb.from('games_played').delete().not('key','is',null);if(error)errs.push('Highlights ('+error.message+')');else S.shared=[];
-      try{for(let i=0;i<20;i++){const {data}=await sb.storage.from('clips').list('',{limit:100});if(!data||!data.length)break;const {error:e2}=await sb.storage.from('clips').remove(data.map(f=>f.name));if(e2){errs.push('Clips');break}}}catch(e){}}}
+      try{for(const dir of ['','films'])for(let i=0;i<20;i++){const {data}=await sb.storage.from('clips').list(dir,{limit:100});const fl=(data||[]).filter(f=>f.id);if(!fl.length)break;const {error:e2}=await sb.storage.from('clips').remove(fl.map(f=>(dir?dir+'/':'')+f.name));if(e2){errs.push('Clips');break}}}catch(e){}}}
   toast(errs.length?'Nicht alles hat geklappt: '+errs.join(', '):'Erledigt.');
   rerender();
 }
@@ -1271,7 +1271,7 @@ async function pushTeamsModal(){let cur=[];try{const reg=await navigator.service
 /* ========== Kontingent (Admin) ========== */
 async function loadQuota(){const el=$('quota');if(!el||!sb)return;const m=monthNow();let vmin=0,streams=0,storeMB=0,clips=0;
   try{const {data}=await sb.from('stream_stats').select('game_key,avg,minutes,updated_at');for(const x of data||[])if(String(x.updated_at).slice(0,7)==m){streams++;vmin+=(+x.avg||0)*(+x.minutes||0)+(+x.minutes||0)}}catch(e){}
-  try{for(const b of ['clips','sponsoren']){let off=0;for(let i=0;i<30;i++){const {data}=await sb.storage.from(b).list('',{limit:100,offset:off});if(!data||!data.length)break;for(const f of data){storeMB+=((f.metadata&&f.metadata.size)||0)/1048576;if(b=='clips')clips++}off+=data.length;if(data.length<100)break}}}catch(e){}
+  try{for(const [b,dir] of [['clips',''],['clips','films'],['sponsoren','']]){let off=0;for(let i=0;i<30;i++){const {data}=await sb.storage.from(b).list(dir,{limit:100,offset:off});if(!data||!data.length)break;for(const f of data){if(!f.id)continue;storeMB+=((f.metadata&&f.metadata.size)||0)/1048576;if(b=='clips'&&!dir)clips++}off+=data.length;if(data.length<100)break}}}catch(e){}
   const gb=vmin*60*3.1e6/8/1e9,bar=(v,max,unit,dec=0)=>{const pc=Math.min(100,v/max*100),col=pc>85?'#ff4d4d':pc>60?'#f0b43c':'#3ccf6e';return`<div style="display:grid;gap:4px"><div class="row" style="justify-content:space-between"><span>${unit}</span><b>${v.toFixed(dec)} / ${max} ${unit.split(' ').pop()=='MB'?'':''}</b></div><div class="rprog" style="height:8px"><i style="width:${pc}%;background:${col}"></i></div><div class="small mut">noch frei: ${Math.max(0,max-v).toFixed(dec)}</div></div>`};
   el.innerHTML=`<div style="display:grid;gap:12px">${bar(gb,50,'Video diesen Monat (GB)',1)}${bar(vmin,5000,'Zuschauer-Minuten diesen Monat')}${bar(storeMB,1000,'Speicher für Clips (MB)')}
    <p class="small mut" style="margin:0">${streams} ${streams==1?'Stream':'Streams'} diesen Monat · ${clips} Clips gespeichert. Video und Minuten sind eine Schätzung aus den Zuschauerzahlen, der Speicher ist genau. Ist etwas aufgebraucht, kostet es <b>nichts</b> – der Teil pausiert bis zum nächsten Monat (Video am 1., Speicher bis du Clips löschst).</p></div>`}
@@ -1307,7 +1307,7 @@ async function loadReports(){const el=$('reps');if(!el||!sb)return;const {data,e
 
 /* ========== Alte Clips automatisch löschen (älter als 60 Tage) ========== */
 async function cleanupClips(force){if(!sb||!ctrl())return 0;try{const last=+localStorage.getItem('gl_clean')||0;if(!force&&Date.now()-last<20*3600e3)return 0;localStorage.setItem('gl_clean',String(Date.now()))}catch(e){}
-  const lim=Date.now()-60*86400e3,old=[];let off=0;for(let i=0;i<30;i++){const {data}=await sb.storage.from('clips').list('',{limit:100,offset:off,sortBy:{column:'created_at',order:'asc'}});if(!data||!data.length)break;for(const f of data)if(new Date(f.created_at).getTime()<lim)old.push(f.name);off+=data.length;if(data.length<100)break}
+  const lim=Date.now()-60*86400e3,old=[];for(const dir of ['','films']){let off=0;for(let i=0;i<30;i++){const {data}=await sb.storage.from('clips').list(dir,{limit:100,offset:off,sortBy:{column:'created_at',order:'asc'}});if(!data||!data.length)break;for(const f of data)if(f.id&&f.created_at&&new Date(f.created_at).getTime()<lim)old.push((dir?dir+'/':'')+f.name);off+=data.length;if(data.length<100)break}}
   if(!old.length)return 0;for(let i=0;i<old.length;i+=100)await sb.storage.from('clips').remove(old.slice(i,i+100));
   const gone=new Set(old);try{const {data:G}=await sb.from('games_played').select('key,events');for(const r of G||[]){let ch=false;const ev=(r.events||[]).map(e=>{if(Array.isArray(e.clip)&&e.clip.some(u=>gone.has(decodeURIComponent(String(u).split('/clips/')[1]||'').split('?')[0]))){ch=true;const {clip,...rest}=e;return rest}return e});if(ch)await sb.from('games_played').update({events:ev}).eq('key',r.key)}}catch(e){}
   return old.length}
@@ -1911,7 +1911,7 @@ function act(a,el){
    case'rdel':{if(!ctrl())return;const r=allReps().find(x=>x.id==d.r);if(!r)return;
      confirmBox('Highlight löschen?',`«${r.g.h} – ${r.g.a}» (${r.date}) mit allen Clips wird für alle gelöscht.`,async()=>{
        let err='';if(r.shared&&sb){const {error}=await sb.from('games_played').delete().eq('key',r.key);if(error)err=error.message;
-         const files=[...new Set((r.ev||[]).flatMap(e=>e.clip||[]).map(u=>decodeURIComponent(String(u).split('/clips/')[1]||'')).filter(Boolean))];if(files.length)await sb.storage.from('clips').remove(files).catch(()=>{})}
+         const files=[...new Set((r.ev||[]).flatMap(e=>e.clip||[]).map(u=>decodeURIComponent(String(u).split('/clips/')[1]||'')).filter(Boolean)),...(r.films?[r.films.sum,r.films.hl].filter(x=>typeof x=='string'):[])];if(files.length)await sb.storage.from('clips').remove(files).catch(()=>{})}
        if(!err){S.shared=S.shared.filter(x=>x.key!==r.key);S.replays=S.replays.filter(x=>x.id!==r.id&&x.key!==r.key)}
        toast(err?'Löschen ging nicht: '+err:'Highlight gelöscht.');if(view()=='replay')location.hash='#replays';rerender()});return}
    case'reset':{const T={stream:['Stream zurücksetzen?','Der laufende Stream endet bei allen Zuschauern. Spielstand, Uhr und Ticker werden gelöscht.'],chat:['Chat leeren?','Alle Chat-Nachrichten werden für alle gelöscht.'],rep:['Alle Highlights löschen?','Alle Highlights, Clips und Spiel-Resultate werden für alle gelöscht. Das kann man nicht rückgängig machen.'],all:['Alles löschen?','Stream, Chat und Highlights werden gelöscht. Das lässt sich nicht rückgängig machen.']}[d.t];
