@@ -32,7 +32,9 @@ def log(*a):
 
 # ---------------- Datenbank / Speicher ----------------
 def req(method, path, body=None, headers=None, raw=None, timeout=120):
-    h = {'apikey': KEY, 'authorization': 'Bearer ' + KEY}
+    h = {'apikey': KEY}
+    if not KEY.startswith('sb_'):  # alter service_role-Schlüssel (JWT); neue sb_secret-Schlüssel reichen im apikey-Feld
+        h['authorization'] = 'Bearer ' + KEY
     h.update(headers or {})
     data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
     if body is not None and raw is None:
@@ -340,7 +342,7 @@ def process(row):
             except Exception as e:
                 log('  Clip fehlt:', clip_name(u), e)
         log('  %d von %d Clips geladen' % (len(local), len(urls)))
-        films = {'h': hsh, 'at': datetime.datetime.utcnow().isoformat() + 'Z'}
+        films = {'h': hsh, 'at': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}
         safe = re.sub(r'[^a-z0-9-]', '', row['key'].lower())[:50]
         for kind in ('sum', 'hl'):
             dst = os.path.join(TMP, '%s.mp4' % kind)
@@ -363,7 +365,7 @@ def process(row):
 
 
 def todo():
-    since = (datetime.datetime.utcnow() - datetime.timedelta(days=3)).isoformat() + 'Z'
+    since = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=3)).strftime('%Y-%m-%dT%H:%M:%SZ')
     rows = req('GET', '/rest/v1/games_played?select=*&ended_at=not.is.null&ended_at=gt.' + urllib.parse.quote(since) + '&order=ended_at.desc&limit=20')
     out = []
     for r in rows or []:

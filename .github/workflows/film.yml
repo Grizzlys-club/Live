@@ -22,7 +22,8 @@ jobs:
         run: |
           which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           mkdir -p /tmp/fonts
-          curl -sSL -o /tmp/fonts/Bungee-Regular.ttf https://github.com/google/fonts/raw/main/ofl/bungee/Bungee-Regular.ttf || true
+          curl -fsSL -o /tmp/fonts/Bungee-Regular.ttf https://github.com/google/fonts/raw/main/ofl/bungee/Bungee-Regular.ttf || true
+          [ "$(stat -c%s /tmp/fonts/Bungee-Regular.ttf 2>/dev/null || echo 0)" -gt 20000 ] || rm -f /tmp/fonts/Bungee-Regular.ttf
           (ls /usr/share/fonts/opentype/inter/Inter-ExtraBold.otf >/dev/null 2>&1) || sudo apt-get install -y -qq fonts-inter || true
       - name: Filme schneiden
         env:
