@@ -1123,7 +1123,7 @@ function rWatch(){
   <p class="note">Spielstand, Uhr, Ticker, Torbanner, Chat und Zuschauerzahl laufen in Echtzeit auf allen Geräten, die diese Seite offen haben. ${CFG.worker?'Das Video kommt live direkt vom Handy des Admins.':'Das Live-Video wird aktiv, sobald der Video-Server eingerichtet ist.'}</p>`;
   $('cf').onsubmit=e=>{e.preventDefault();const t=$('ci').value.trim();if(!t)return;$('ci').value='';sendChat(t)};
   setTimeout(paintGameCards,0);syncPull();
-  attach($('wv'));lastRev=-1;paintWatch();paintChat();paintConn();
+  S.watchAt=now();attach($('wv'));lastRev=-1;paintWatch();paintChat();paintConn();
 }
 let lastRev=-1;
 ['fullscreenchange','webkitfullscreenchange'].forEach(n=>document.addEventListener(n,()=>{if(!(document.fullscreenElement||document.webkitFullscreenElement)&&S.rrPending)setTimeout(rerender,50)}));
@@ -1499,6 +1499,9 @@ function paintWatch(){liveReplayCheck();dvrTick();if(((ST&&ST.poll&&ST.poll.id)|
    v.hidden=!show;
    if(show&&!cam.stream&&v.srcObject)v.srcObject.getAudioTracks().forEach(t=>{if(t.enabled===ad)t.enabled=!ad});
    if(show&&!v.srcObject&&!v.src)attach(v);
+   {const nv=phV()=='live'&&mine&&!cam.stream;const ok=v.videoWidth>0&&v.currentTime!==v._lt;if(ok){v._lt=v.currentTime;v._okAt=now()}const miss=nv&&now()-(v._okAt||0)>5000&&now()-(S.watchAt||0)>5000;let m=$('novid');if(nv&&!remote.room&&!remote.pc&&now()-(S.lastSync||0)>6000)syncPull();
+    if(m&&miss){const d=m.querySelector('[data-why]');if(d)d.textContent=S.pullErr?'Grund: '+S.pullErr:(remote.room?'Verbunden – warte auf das Kamera-Handy.':'Verbinde mit dem Video …')}
+    if(miss&&!m){m=document.createElement('div');m.id='novid';m.className='scr pre';m.style.zIndex=3;m.innerHTML='<div><div class="big w" style="font-size:clamp(20px,4vw,34px)">Warte auf das Kamerabild …</div><p class="small" style="color:#e1d6cb;margin:8px 0 0">Spielstand und Ticker laufen weiter. Das Bild kommt automatisch, sobald das Kamera-Handy sendet.</p><p class="small mut" data-why style="margin:6px 0 0"></p></div>';$('pl')&&$('pl').appendChild(m)}else if(!miss&&m)m.remove()}
    if(show&&v.paused&&!v._pp&&(v.srcObject||v.src)){v._pp=1;v.play().catch(()=>{v.muted=true;return v.play().then(()=>{if(!cam.stream&&!S.userMuted)soundHint(true)}).catch(()=>{})}).finally(()=>{v._pp=0})}}
   if(ST&&ST.phase=='ended'&&$('gcards')&&!$('gcards').dataset.e){$('gcards').dataset.e='1';if(ST.key)loadVotes(ST.key);paintGameCards()}
   const rev=ST&&ST.gid==g.id?ST.ev.length+'-'+(ST.rev||0):'x';
@@ -1561,7 +1564,7 @@ function paintCam(){
   if($('cam').hidden||!ST)return;
   const g=gameOf(ST.gid),p=ST.phase;
   const st=p=='setup'?'<span>Vorschau · noch nicht live</span>':p=='adIn'||p=='adOut'?`<span class="lv">Zuschauer sehen Werbung · ${Math.ceil(adLeft())}</span>`:p=='live'?`<span class="lv">● LIVE ${mmss(sSec())}</span>${ST.endAt?`<span style="background:#ff6600">🤝 noch ${Math.max(0,Math.ceil((ST.endAt-now())/1000))} s, dann Werbung</span>`:''}${room||sb?`<span>👁 ${S.peers||1}</span>`:''}`:'<span>Beendet</span>';
-  const tb=g&&g.test?'<span style="background:#f0b43c;color:#111">TEST</span>':'';
+  const tb=(g&&g.test?'<span style="background:#f0b43c;color:#111">TEST</span>':'')+(!S.nocam&&['adIn','live','adOut'].includes(p)?(pub&&pub.room?'<span style="background:#1f8a4c">📡 Video wird gesendet</span>':S.pubErr?`<span style="background:#c0392b">⚠️ Video nicht gesendet: ${esc(S.pubErr.slice(0,80))}</span>`:'<span>📡 Video verbindet …</span>'):'');
   morph($('camOv'),(p=='live'?sbHTML(g):`<div class="sb"><div>${esc(ab(g.h))}</div><div class="s">${ST.h} : ${ST.a}</div><div>${esc(ab(g.a))}</div></div>`)+`<div class="camtop">${tb}${st}${p!='ended'?'<button class="btn sm" style="background:#000b" data-a="sheet" aria-label="Mehr">⋯</button>':''}</div>`);
 }
 function renderCamBar(){
@@ -1648,17 +1651,17 @@ function loadLK(){if(window.LivekitClient)return Promise.resolve(window.LivekitC
 async function lkPublish(){
   const L=await loadLK(),tk=await cfApi('/lk/token','POST',{publish:true});
   const room=new L.Room({dynacast:true,disconnectOnPageLeave:true});await room.connect(tk.url,tk.token,{autoSubscribe:false});
-  for(const tr of cam.stream.getTracks())await room.localParticipant.publishTrack((tr.kind=='video'&&('contentHint' in tr)&&(tr.contentHint='motion'),tr),tr.kind=='video'?{source:L.Track.Source.Camera,simulcast:true,videoCodec:'h264',degradationPreference:'maintain-framerate',videoEncoding:{maxBitrate:3500000,maxFramerate:30,priority:'high'},videoSimulcastLayers:[new L.VideoPreset(960,540,1100000,30)]}:{source:L.Track.Source.Microphone,audioPreset:L.AudioPresets.music});
-  pub.room=room;pub.busy=false;S.pubTry=0;
+  for(const tr of cam.stream.getTracks())await room.localParticipant.publishTrack((tr.kind=='video'&&('contentHint' in tr)&&(tr.contentHint='motion'),tr),tr.kind=='video'?{source:L.Track.Source.Camera,simulcast:true,videoCodec:'h264',degradationPreference:'balanced',videoEncoding:{maxBitrate:3000000,maxFramerate:30,priority:'high'},videoSimulcastLayers:[new L.VideoPreset(640,360,500000,30),new L.VideoPreset(1280,720,1500000,30)]}:{source:L.Track.Source.Microphone,audioPreset:L.AudioPresets.music});
+  pub.room=room;pub.busy=false;S.pubTry=0;S.pubErr='';
   room.on(L.RoomEvent.Disconnected,()=>{if(pub&&pub.room===room){pub=null;S.pubNext=now()+1000;toast('Video-Verbindung unterbrochen – verbinde automatisch neu …')}});room.on(L.RoomEvent.Reconnecting,()=>toast('Internet wackelt – Stream wird gehalten …'));room.on(L.RoomEvent.Reconnected,()=>toast('✅ Wieder verbunden'));
   await sb.from('live_state').upsert({id:'video',state:{on:true,lk:1,s:'lk-'+now().toString(36),t:[],gid:ST?ST.gid:'',sentAt:now()},updated_at:new Date().toISOString()});
   toast('Video ist live bei allen Zuschauern.');
 }
 async function lkPull(v){
   const L=await loadLK(),tk=await cfApi('/lk/token','POST',{publish:false});
-  const room=new L.Room({adaptiveStream:false,dynacast:true});remote.room=room;const ms=new MediaStream();remote.ms=ms;
+  const room=new L.Room({adaptiveStream:{pixelDensity:'screen',pauseVideoInBackground:true},dynacast:true});remote.room=room;const ms=new MediaStream();remote.ms=ms;
   room.on(L.RoomEvent.TrackSubscribed,(track,pubn)=>{const w=$('wv');
-    if(track.kind=='video'&&w){try{pubn.setVideoQuality&&pubn.setVideoQuality(L.VideoQuality.HIGH)}catch(e){}remote.vt=track;track.attach(w);remote.ms=w.srcObject||ms;try{const r=track.receiver;if(r){if('jitterBufferTarget' in r)r.jitterBufferTarget=700;else if('playoutDelayHint' in r)r.playoutDelayHint=.7}}catch(e){}}
+    if(track.kind=='video'&&w){remote.vt=track;track.attach(w);remote.ms=w.srcObject||ms;try{const r=track.receiver;if(r&&'playoutDelayHint' in r)r.playoutDelayHint=.5}catch(e){}}
     else{ms.addTrack(track.mediaStreamTrack);if(w&&w.srcObject&&w.srcObject!==ms){try{w.srcObject.addTrack(track.mediaStreamTrack)}catch(e){}}else if(w){w.srcObject=ms}}
     if(w)attach(w)});
   room.on(L.RoomEvent.TrackUnsubscribed,track=>{try{ms.removeTrack(track.mediaStreamTrack)}catch(e){}});
@@ -1669,7 +1672,7 @@ async function lkPull(v){
 async function publish(){
   if(pub||!CFG.worker||!sb||!cam.stream)return;
   pub={pc:null,busy:true};
-  if(CFG.lk){try{await lkPublish()}catch(e){console.warn(e);toast(/limit|quota|429/i.test(e.message)?'Das Gratis-Video-Kontingent für diesen Monat ist aufgebraucht. Spielstand und Ticker laufen weiter.':'Video konnte nicht gesendet werden: '+e.message);pub={failed:1};setTimeout(()=>{if(pub&&pub.failed)pub=null},30000)}return}
+  if(CFG.lk){try{await lkPublish()}catch(e){console.warn(e);S.pubErr=e.message||'Fehler';paintCam();toast(/limit|quota|429/i.test(e.message)?'Das Gratis-Video-Kontingent für diesen Monat ist aufgebraucht. Spielstand und Ticker laufen weiter.':'Video konnte nicht gesendet werden: '+e.message);pub={failed:1};setTimeout(()=>{if(pub&&pub.failed)pub=null},30000)}return}
   try{
     const pc=new RTCPeerConnection({iceServers:ICE,bundlePolicy:'max-bundle'});pub.pc=pc;
     const s=await cfApi('/sfu/session','POST');
@@ -1692,11 +1695,12 @@ async function unpublish(){
 function onVideo(v){S.video=v&&typeof v=='object'?v:null;syncPull()}
 function closePull(){try{remote.pc&&remote.pc.close()}catch(e){}try{remote.room&&remote.room.disconnect()}catch(e){}remote={pc:null,ms:null,key:'',room:null};const w=$('wv');if(w&&!cam.stream&&!cam.url){w.srcObject=null}}
 async function syncPull(){
-  const v=S.video;
+  let v=S.video;S.lastSync=now();
+  if(CFG.lk&&!cam.stream&&ST&&['adIn','live','adOut'].includes(ST.phase)&&(!v||!v.on))v={on:true,lk:1,s:'auto-'+(ST.key||ST.gid||'x')};
   if(cam.stream||!CFG.worker||!sb||!sbUid||!v||!v.on||!v.s||(!v.lk&&!Array.isArray(v.t))){if(remote.pc||remote.room)closePull();return}
   if(remote.key===v.s)return;
   closePull();remote.key=v.s;
-  if(v.lk){try{await lkPull(v)}catch(e){console.warn(e);remote.key='';setTimeout(syncPull,8000)}return}
+  if(v.lk){try{await lkPull(v);S.pullErr=''}catch(e){console.warn(e);S.pullErr=e&&e.message||'Verbindung fehlgeschlagen';remote.key='';setTimeout(syncPull,6000)}return}
   try{
     const pc=new RTCPeerConnection({iceServers:ICE,bundlePolicy:'max-bundle'});remote.pc=pc;const ms=new MediaStream();remote.ms=ms;
     pc.ontrack=e=>{ms.addTrack(e.track);const w=$('wv');if(w){w.srcObject=ms;w.play().catch(()=>{})}};
