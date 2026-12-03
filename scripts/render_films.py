@@ -4,7 +4,7 @@
 Nach jedem Spiel schneidet dieses Skript aus den Tor-/Chancen-Clips zwei fertige Videos:
   * Zusammenfassung (sum): Anpfiff, alle Tore und Chancen, Abklatschen
   * Highlight-Film (hl):   alle Tore und Chancen (ohne Anpfiff/Abklatschen)
-Jede Szene: 8 s vor bis 7 s nach dem Knopf in Echtzeit, danach 2 s vor bis 3 s nach dem Knopf in Zeitlupe.
+Jede Szene: 8 s vor bis 7 s nach dem Knopf in Echtzeit, danach 4 s vor bis 3 s nach dem Knopf in Zeitlupe.
 Das Ergebnis landet als eine MP4-Datei im privaten Speicher (Bucket «clips», Ordner films/).
 
 Aufruf:
@@ -248,7 +248,7 @@ def scene_secs(e):
         return 14 + 1.2
     if e.get('m') == 'end':
         return 20 + 1.2
-    return 15 + 5 / .6 + 1.2 if e.get('clip') else 3
+    return 15 + 7 / .6 + 1.2 if e.get('clip') else 3
 
 
 def render(row, kind, local, dst):
@@ -294,7 +294,7 @@ def render(row, kind, local, dst):
                 at = None
             r.piece(pc, row, e, False, at if (goal or e.get('k') == 'chance') else None)
         if not e.get('m'):
-            for pc in cut(files, t - 2, t + 3, .6):
+            for pc in cut(files, t - 4, t + 3, .6):
                 r.piece(pc, row, e, True)
     if kind == 'sum':
         sc = {}

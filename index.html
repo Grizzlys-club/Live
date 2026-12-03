@@ -1460,12 +1460,12 @@ async function saveFilm(L,r,kind,vertical){
 /* ---------- Live-Wiederholung nach einem Tor ---------- */
 let LRP={tok:0};
 function liveReplayCheck(){if(!ST||ST.phase!='live'||!ST.rp||cam.stream)return;const rp=ST.rp;if(S.rpSeen===rp.id)return;S.rpSeen=rp.id;if(Math.abs(now()-(+rp.at||0))>60000)return;liveReplay(rp)}
-/* Live-Wiederholung: nur die 5 s vor dem Tor-Knopf in Zeitlupe, danach sofort zurück ins Live-Bild.
+/* Live-Wiederholung: 4 s vor bis 3 s nach dem Tor-Knopf in Zeitlupe, danach sofort zurück ins Live-Bild.
    Alles wird zuerst komplett geladen und an die richtige Stelle gespult – erst dann erscheint die Wiederholung, darum stockt sie nicht.
    Der Livestream läuft darunter weiter (mit Ton), damit er danach ohne Verzögerung wieder da ist. */
 async function liveReplay(rp){
   const pl=$('pl');if(!pl||!rp.clip||!rp.clip.length)return;const tok=++LRP.tok,alive=()=>tok===LRP.tok&&!!$('lrp')&&ST&&ST.phase=='live';
-  const P=cutWin({t:rp.t,clip:rp.clip},rp.t-2,rp.t+3,.6);if(!P.length)return;
+  const P=cutWin({t:rp.t,clip:rp.clip},rp.t-4,rp.t+3,.6);if(!P.length)return;
   try{await Promise.all(P.map(async p=>{p.src=await clipSrc(p.u)}))}catch(e){return}if(tok!==LRP.tok||!$('pl')||!ST||ST.phase!='live')return;
   let box=$('lrp');if(box)box.remove();box=document.createElement('div');box.id='lrp';box.className='lrp prep';
   const who=rp.s=='a'?(gameOf(ST.gid)||{}).a:(gameOf(ST.gid)||{}).h;
@@ -2101,7 +2101,7 @@ function clipSegs(c){
   else if(c.m=='end')P=cutWin(c,t,t+20,1);
   else{/* immer volle 10 s davor bis 4 s danach – die KI bestimmt nur, wo die Zeitlupe sitzt (Moment des Schusses) */
     P=cutWin(c,t-8,t+7,1);
-    P=P.concat(cutWin(c,t-2,t+3,.6).map(x=>({...x,replay:1})))}
+    P=P.concat(cutWin(c,t-4,t+3,.6).map(x=>({...x,replay:1})))}
   if(!P.length&&c.clip.length)P=[{u:c.clip[c.clip.length-1],from:0,to:c.m=='end'?20:1e9,rate:1,at:null}];
   return P}
 /* KI-Analyse: Bewegung pro Bild messen (kleines 64×36-Abbild, Helligkeitsunterschied zum vorherigen Bild) */
