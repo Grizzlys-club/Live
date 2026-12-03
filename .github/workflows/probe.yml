@@ -1,0 +1,9 @@
+name: Test swiss unihockey
+on: workflow_dispatch
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for u in "games/1102770" "game_events/1102770" "games?mode=team&team_id=0" ; do
+            echo "=== $u"; curl -s -m 20 -w "\nHTTP %{http_code}\n" -H "Accept: application/json" "https://api-v2.swissunihockey.ch/api/$u" | head -c 2500; echo; done
