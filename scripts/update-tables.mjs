@@ -27,7 +27,7 @@ let old = {};
 try { old = JSON.parse(await readFile('data/tables.json', 'utf8')); } catch (e) {}
 const logos = {};
 try { Object.assign(logos, JSON.parse(await readFile('data/logos.json', 'utf8'))); } catch (e) {}
-const out = { updated: new Date().toISOString(), source: 'grizzlys.club / swiss unihockey', tables: { ...(old.tables || {}) } };
+const out = { updated: new Date().toISOString(), source: 'grizzlys.club / swiss unihockey', tables: { ...(old.tables || {}) }, games: { ...(old.games || {}) } };
 
 for (const [key, path] of Object.entries(TEAMS)) {
   try {
@@ -60,6 +60,23 @@ for (const [key, path] of Object.entries(TEAMS)) {
       if (await save(r.logo, file)) { logos[r.team] = file; r.logo = file; } else r.logo = null;
     }
     out.tables[key] = { name: name.trim(), stand, rows: best };
+    // Alle Spiele (kommende und Resultate) dieses Teams
+    const games = [];
+    for (const li of html.match(/<li class="spiel[^"]*">[\s\S]*?<\/li>/gi) || []) {
+      const date = (li.match(/<time datetime="(\d{4}-\d{2}-\d{2})"/) || [])[1]; if (!date) continue;
+      const time = (li.match(/<small>[^<]*?(\d{1,2}:\d{2})<\/small>/) || [])[1] || '';
+      const nm = (li.match(/<span class="spiel__namen">([\s\S]*?)<\/span>\s*<\/summary>/) || li.match(/<span class="spiel__namen">([\s\S]*?)<\/summary>/) || [])[1] || '';
+      const parts = nm.split(/<span class="nur-sr">[^<]*<\/span>/).map(txt).filter(Boolean);
+      const sumHtml = ((li.match(/<summary>([\s\S]*?)<\/summary>/) || [])[1] || '').replace(/<small>[\s\S]*?<\/small>/g, ' ').replace(/<time[\s\S]*?<\/time>/g, ' ');
+      const sm = txt(sumHtml).match(/(?:^|\s)(\d{1,2})\s*:\s*(\d{1,2})(?=\s|$)/);
+      const comp = txt((li.match(/<strong>Wettbewerb:<\/strong>([^<]*)/) || [])[1] || '');
+      const ort = txt((li.match(/<strong>Ort:<\/strong>([^<]*)/) || [])[1] || '');
+      const gid = (li.match(/game_id=(\d+)/) || [])[1] || null;
+      if (parts.length < 2) continue;
+      games.push({ d: date + (time ? 'T' + time.padStart(5, '0') : 'T12:00'), h: parts[0], a: parts[parts.length - 1], lg: comp, v: ort, id: gid, th: sm ? +sm[1] : null, ta: sm ? +sm[2] : null });
+    }
+    out.games = out.games || {}; if (games.length) out.games[key] = games;
+    console.log(key, games.length, 'Spiele');
     console.log(key, best.length, 'Zeilen');
   } catch (e) { console.log(key, 'Fehler:', e.message); }
 }
