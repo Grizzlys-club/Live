@@ -1488,7 +1488,12 @@ function paintWatch(){liveReplayCheck();dvrTick();if(((ST&&ST.poll&&ST.poll.id)|
   const g=gameOf(S.gid),o=$('wov');if(!o||!g)return;
   if(ST&&ST.gid==g.id&&(ST.phase=='adIn'||ST.phase=='adOut')){const k=ST.phase+ST.adAt;if(o.dataset.adk!==k){o.innerHTML=(AD_V2_LIVE?adHTML2:adHTML)(g,ST.phase);o.dataset.adk=k;o._mh='';o._sc='';const w=$('wv');if(AD_V2_LIVE&&w&&!w.muted&&!cam.stream)sfxPlay(ST.phase,AD-adLeft())}adTick(o)}
   else{if(o.dataset.adk){delete o.dataset.adk;o.innerHTML='';o._mh='';sfxStop()}morph(o,overlay(g))}
-  const v=$('wv');if(v)v.hidden=!(ST&&ST.gid==g.id&&ST.phase=='live'&&(cam.stream||cam.url||remote.ms));
+  /* Video läuft schon während der Werbung verdeckt mit (sonst pausiert iPhone/LiveKit es und nach der Werbung bleibt es schwarz). Ton des Streams ist während der Werbung aus. */
+  const v=$('wv');if(v){const mine=ST&&ST.gid==g.id,ad=mine&&(ST.phase=='adIn'||ST.phase=='adOut'),show=!!(mine&&(ST.phase=='live'||ad)&&(cam.stream||cam.url||remote.ms));
+   v.hidden=!show;
+   if(show&&!cam.stream&&v.srcObject)v.srcObject.getAudioTracks().forEach(t=>{if(t.enabled===ad)t.enabled=!ad});
+   if(show&&!v.srcObject&&!v.src)attach(v);
+   if(show&&v.paused&&!v._pp&&(v.srcObject||v.src)){v._pp=1;v.play().catch(()=>{v.muted=true;return v.play().then(()=>{if(!cam.stream&&!S.userMuted)soundHint(true)}).catch(()=>{})}).finally(()=>{v._pp=0})}}
   if(ST&&ST.phase=='ended'&&$('gcards')&&!$('gcards').dataset.e){$('gcards').dataset.e='1';if(ST.key)loadVotes(ST.key);paintGameCards()}
   const rev=ST&&ST.gid==g.id?ST.ev.length+'-'+(ST.rev||0):'x';
   if(rev!==lastRev){lastRev=rev;$('tick').innerHTML=ST&&ST.gid==g.id&&ST.ev.length?ST.ev.map(e=>`<li><span class="tt">${e.k=='info'?'·':esc(e.c)}</span><span class="${e.k=='goal'?'goal':''}">${esc(e.x)}<br><span class="small mut">${ST.mode=='free'?'Spielzeit':esc(PER[e.p]||'')}</span></span></li>`).join(''):'<li class="mut">Noch keine Ereignisse. Sobald der Admin etwas drückt, erscheint es hier sofort.</li>'}
