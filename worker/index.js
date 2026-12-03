@@ -118,9 +118,12 @@ export default {
         if (!(await isAdmin(user, env))) return json({ error: 'Nur Admins' }, 403, h);
         const b = await req.json();
         const msg = JSON.stringify({ title: String(b.title || 'Grizzlys Live').slice(0, 80), body: String(b.body || '').slice(0, 200), url: String(b.url || '').slice(0, 300), tag: String(b.tag || 'grizzlys').slice(0, 40) });
-        const r = await fetch(env.SUPABASE_URL + '/rest/v1/push_subs?select=endpoint,p256dh,auth', { headers: { apikey: env.SUPABASE_KEY, authorization: 'Bearer ' + user.token } });
+        let r = await fetch(env.SUPABASE_URL + '/rest/v1/push_subs?select=endpoint,p256dh,auth,teams', { headers: { apikey: env.SUPABASE_KEY, authorization: 'Bearer ' + user.token } });
+        if (!r.ok) r = await fetch(env.SUPABASE_URL + '/rest/v1/push_subs?select=endpoint,p256dh,auth', { headers: { apikey: env.SUPABASE_KEY, authorization: 'Bearer ' + user.token } });
         if (!r.ok) return json({ error: 'Abos konnten nicht geladen werden' }, 500, h);
-        const subs = await r.json();
+        // Nur an Abos schicken, die alle Teams wollen oder genau dieses Team gewählt haben
+        const team = String(b.team || '').slice(0, 60);
+        const subs = (await r.json()).filter(s => !team || !Array.isArray(s.teams) || !s.teams.length || s.teams.includes(team));
         let ok = 0, gone = [];
         await Promise.all(subs.map(async s => { try { const st = await sendPush(s, msg, env); if (st >= 200 && st < 300) ok++; else if (st === 404 || st === 410) gone.push(s.endpoint); } catch (e) {} }));
         if (gone.length) await fetch(env.SUPABASE_URL + '/rest/v1/push_subs?endpoint=in.(' + gone.map(e => '"' + e.replace(/"/g, '') + '"').join(',') + ')', { method: 'DELETE', headers: { apikey: env.SUPABASE_KEY, authorization: 'Bearer ' + user.token } });
