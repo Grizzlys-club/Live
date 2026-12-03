@@ -11,5 +11,8 @@ jobs:
           s=open('h.html').read()
           i=s.find('game-detail')
           print('LEN',len(s),'IDX',i)
-          print(s[max(0,i-1800):i+600])
+          import html
+          t=s[max(0,i-1500):i+700]
+          t=re.sub(r'<svg.*?</svg>','',t,flags=re.S)
+          print(t.replace('><','>\n<'))
           PY
