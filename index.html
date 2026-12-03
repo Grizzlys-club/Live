@@ -425,13 +425,14 @@ function fresh(g){return{gid:g.id,custom:GAMES.includes(g)?null:g,mode:modeOf(g)
 const clock=()=>!ST?0:ST.run?ST.el+(now()-ST.at)/1000*(ST.fast?20:1):ST.el;
 const sSec=()=>!ST?0:ST.phase=='live'?ST.ss+(now()-ST.ssAt)/1000:ST.ss;
 const adLeft=()=>!ST?0:Math.max(0,ST.ad-(now()-ST.adAt)/1000);
+const phV=()=>!ST?'':ST.phase=='adIn'&&adLeft()<=0?'live':ST.phase=='adOut'&&adLeft()<=0?'ended':ST.phase;
 const isLive=g=>ST&&g&&ST.gid==g.id&&['setup','adIn','live','adOut'].includes(ST.phase);
 const ctrl=()=>S.admin&&!S.fan;
 function nextStream(){return GAMES.filter(g=>g.stream&&new Date(g.d)-now()>-3*36e5).sort((a,b)=>new Date(a.d)-new Date(b.d))[0]||GAMES[0]}
 
 /* ---------- Echtzeit (claude room) ---------- */
 function snapshot(){return{...ST,el:clock(),ss:sSec(),ad:adLeft(),ban:ST.ban?{...ST.ban,left:ST.ban.until-sSec()}:null,ev:ST.ev.slice(0,28),sentAt:now()}}
-function broadcast(){if(!ctrl()||!ST)return;if(ST.owner&&ST.owner!==DEV)return;if(room)room.emit('state',snapshot()).catch(()=>{});else if(sb)sbPush()}
+function broadcast(){if(!ctrl()||!ST)return;if(ST.owner&&ST.owner!==DEV)return;const snap=snapshot();if(pub&&pub.room&&pub.room.localParticipant){try{pub.room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(snap)),{reliable:true,topic:'state'}).catch(()=>{})}catch(e){}}if(room)room.emit('state',snap).catch(()=>{});else if(sb)sbPush()}
 let actx=null;
 function unlockAudio(){try{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();if(actx.state=='suspended')actx.resume()}catch(e){}}
 window.addEventListener('hashchange',()=>{if(RM.on&&view()!='replay')reelMusic(false);if(sbChan&&S.conn)sbChan.track({n:S.name.slice(0,30),at:now(),w:location.hash.slice(1,40)}).catch(()=>{})});
@@ -455,6 +456,7 @@ function applyState(d,force){
   if(ctrl()&&!force&&ST&&ST.owner===DEV&&(!d.owner||d.owner===DEV))return;
   if(d.reset){ST=null;rerender();return}
   const pg=ST?ST.h+ST.a:null,t=now(),prev=ST&&ST.phase,lag=Math.min(3600,Math.max(0,(t-(+d.sentAt||t))/1000));
+  if(ST&&ST.sentAt&&d.sentAt&&d.owner&&d.owner===ST.owner&&+d.sentAt<+ST.sentAt-50&&!d.reset)return;
   ST={...d,at:t,ssAt:t,adAt:t,ev:Array.isArray(d.ev)?d.ev:[],pens:Array.isArray(d.pens)?d.pens:[]};
   if(ST.run)ST.el=(+ST.el||0)+lag*(ST.fast?20:1);
   if(ST.phase=='live')ST.ss=(+ST.ss||0)+lag;
@@ -577,7 +579,7 @@ async function doReset(k){
   rerender();
 }
 function sbPush(){
-  const go_=async()=>{sbLast=now();sbTimer=null;try{const {error}=await sb.from('live_state').upsert({id:'current',state:snapshot(),updated_at:new Date().toISOString()});if(error)console.warn(error.message)}catch(e){}};
+  const go_=async()=>{sbLast=now();sbTimer=null;try{const {error}=await sb.from('live_state').upsert({id:'current',state:snapshot(),updated_at:new Date().toISOString()});if(error){console.warn(error.message);if(now()-(S.pushErrAt||0)>30000){S.pushErrAt=now();toast('⚠️ Spielstand konnte nicht an die Zuschauer gesendet werden ('+error.message+'). Bist du als Admin mit 2FA angemeldet?')}}}catch(e){}};
   if(sbTimer)return;const wait=Math.max(0,400-(now()-sbLast));sbTimer=setTimeout(go_,wait);
 }
 const deErr=m=>{m=String(m||'');return/Invalid login/i.test(m)?'E-Mail oder Passwort stimmt nicht.':/already registered|already exists/i.test(m)?'Mit dieser E-Mail gibt es schon ein Konto. Melde dich an.':/Password should be|at least/i.test(m)?'Das Passwort braucht mindestens 6 Zeichen.':/Email not confirmed/i.test(m)?'Bitte bestätige zuerst deine E-Mail (Link im Postfach).':/rate limit/i.test(m)?'Zu viele Versuche. Warte kurz und probiere es nochmals.':m||'Das hat nicht geklappt.'};
@@ -1092,7 +1094,7 @@ function overlay(g){
     return`<div class="scr pre"><div><div class="small" style="color:#e1d6cb;font-weight:600">${esc(dDay(g.d))} · Anpfiff ${esc(dTime(g.d))}</div>
      <div class="row w" style="justify-content:center;gap:clamp(14px,4vw,40px);margin:16px 0;font-size:clamp(16px,2.6vw,26px)">${crest(g.h,52)}<span class="mut">VS</span>${crest(g.a,52)}</div>
      <div class="big w">${d?d+'T ':''}${two(h)}:${two(m)}:${two(s)}</div><div class="small" style="opacity:.75;margin-top:8px">bis Anpfiff · der Stream startet kurz vorher</div></div></div>`}
-  const p=ST.phase;
+  const p=phV();
   if(p=='setup')return`<div class="scr pre"><div><div class="big w" style="font-size:clamp(26px,5vw,52px)">Gleich geht's los</div><p style="margin:10px 0 0;color:#e1d6cb">Die Kamera wird eingerichtet. Bleib dran.</p></div></div>`;
   if(p=='adIn'||p=='adOut')return adHTML(g,p);
   if(p=='live'&&!ST.run&&ST.mode!='free'&&((ST.per==0&&clock()>=ST.len)||(ST.per==1&&clock()==0)))return sbHTML(g)+`<div class="scr pre" style="background:#121212e6"><div><div class="small mut">DRITTELSPAUSE</div><div class="big w" style="margin:8px 0">${ST.h} : ${ST.a}</div><p style="margin:0 0 14px;color:#e9e2da">Das 2. Drittel folgt gleich.</p><div class="spons" style="justify-content:center">${SPONS.map(x=>`<span>${esc(x)}</span>`).join('')}</div></div></div>`;
@@ -1486,10 +1488,10 @@ function morph(el,html){if(!el)return;if(el._mh===html)return;el._mh=html;if(!el
   const ac=[...el.childNodes],bc=[...t.content.childNodes];for(let i=0;i<Math.max(ac.length,bc.length);i++){if(!ac[i])el.appendChild(bc[i]);else if(!bc[i])ac[i].remove();else morphNode(ac[i],bc[i])}}
 function paintWatch(){liveReplayCheck();dvrTick();if(((ST&&ST.poll&&ST.poll.id)||'')!==(S.pollShown||'')){S.pollShown=(ST&&ST.poll&&ST.poll.id)||'';paintPoll()}
   const g=gameOf(S.gid),o=$('wov');if(!o||!g)return;
-  if(ST&&ST.gid==g.id&&(ST.phase=='adIn'||ST.phase=='adOut')){const k=ST.phase+ST.adAt;if(o.dataset.adk!==k){o.innerHTML=(AD_V2_LIVE?adHTML2:adHTML)(g,ST.phase);o.dataset.adk=k;o._mh='';o._sc='';const w=$('wv');if(AD_V2_LIVE&&w&&!w.muted&&!cam.stream)sfxPlay(ST.phase,AD-adLeft())}adTick(o)}
+  if(ST&&ST.gid==g.id&&(phV()=='adIn'||phV()=='adOut')){const k=ST.phase+ST.adAt;if(o.dataset.adk!==k){o.innerHTML=(AD_V2_LIVE?adHTML2:adHTML)(g,ST.phase);o.dataset.adk=k;o._mh='';o._sc='';const w=$('wv');if(AD_V2_LIVE&&w&&!w.muted&&!cam.stream)sfxPlay(ST.phase,AD-adLeft())}adTick(o)}
   else{if(o.dataset.adk){delete o.dataset.adk;o.innerHTML='';o._mh='';sfxStop()}morph(o,overlay(g))}
   /* Video läuft schon während der Werbung verdeckt mit (sonst pausiert iPhone/LiveKit es und nach der Werbung bleibt es schwarz). Ton des Streams ist während der Werbung aus. */
-  const v=$('wv');if(v){const mine=ST&&ST.gid==g.id,ad=mine&&(ST.phase=='adIn'||ST.phase=='adOut'),show=!!(mine&&(ST.phase=='live'||ad)&&(cam.stream||cam.url||remote.ms));
+  const v=$('wv');if(v){const mine=ST&&ST.gid==g.id,ad=mine&&(phV()=='adIn'||phV()=='adOut'),show=!!(mine&&(phV()=='live'||ad)&&(cam.stream||cam.url||remote.ms));
    v.hidden=!show;
    if(show&&!cam.stream&&v.srcObject)v.srcObject.getAudioTracks().forEach(t=>{if(t.enabled===ad)t.enabled=!ad});
    if(show&&!v.srcObject&&!v.src)attach(v);
@@ -1641,7 +1643,7 @@ function loadLK(){if(window.LivekitClient)return Promise.resolve(window.LivekitC
 async function lkPublish(){
   const L=await loadLK(),tk=await cfApi('/lk/token','POST',{publish:true});
   const room=new L.Room({dynacast:true,disconnectOnPageLeave:true});await room.connect(tk.url,tk.token,{autoSubscribe:false});
-  for(const tr of cam.stream.getTracks())await room.localParticipant.publishTrack((tr.kind=='video'&&('contentHint' in tr)&&(tr.contentHint='motion'),tr),tr.kind=='video'?{source:L.Track.Source.Camera,simulcast:true,videoCodec:'h264',degradationPreference:'balanced',videoEncoding:{maxBitrate:3000000,maxFramerate:30,priority:'high'},videoSimulcastLayers:[new L.VideoPreset(640,360,500000,30),new L.VideoPreset(1280,720,1500000,30)]}:{source:L.Track.Source.Microphone,audioPreset:L.AudioPresets.music});
+  for(const tr of cam.stream.getTracks())await room.localParticipant.publishTrack((tr.kind=='video'&&('contentHint' in tr)&&(tr.contentHint='motion'),tr),tr.kind=='video'?{source:L.Track.Source.Camera,simulcast:true,videoCodec:'h264',degradationPreference:'maintain-framerate',videoEncoding:{maxBitrate:3500000,maxFramerate:30,priority:'high'},videoSimulcastLayers:[new L.VideoPreset(960,540,1100000,30)]}:{source:L.Track.Source.Microphone,audioPreset:L.AudioPresets.music});
   pub.room=room;pub.busy=false;S.pubTry=0;
   room.on(L.RoomEvent.Disconnected,()=>{if(pub&&pub.room===room){pub=null;S.pubNext=now()+1000;toast('Video-Verbindung unterbrochen – verbinde automatisch neu …')}});room.on(L.RoomEvent.Reconnecting,()=>toast('Internet wackelt – Stream wird gehalten …'));room.on(L.RoomEvent.Reconnected,()=>toast('✅ Wieder verbunden'));
   await sb.from('live_state').upsert({id:'video',state:{on:true,lk:1,s:'lk-'+now().toString(36),t:[],gid:ST?ST.gid:'',sentAt:now()},updated_at:new Date().toISOString()});
@@ -1651,10 +1653,11 @@ async function lkPull(v){
   const L=await loadLK(),tk=await cfApi('/lk/token','POST',{publish:false});
   const room=new L.Room({adaptiveStream:{pixelDensity:'screen',pauseVideoInBackground:true},dynacast:true});remote.room=room;const ms=new MediaStream();remote.ms=ms;
   room.on(L.RoomEvent.TrackSubscribed,(track,pubn)=>{const w=$('wv');
-    if(track.kind=='video'&&w){remote.vt=track;track.attach(w);remote.ms=w.srcObject||ms;try{const r=track.receiver;if(r&&'playoutDelayHint' in r)r.playoutDelayHint=.15}catch(e){}}
+    if(track.kind=='video'&&w){remote.vt=track;track.attach(w);remote.ms=w.srcObject||ms;try{const r=track.receiver;if(r){if('jitterBufferTarget' in r)r.jitterBufferTarget=700;else if('playoutDelayHint' in r)r.playoutDelayHint=.7}}catch(e){}}
     else{ms.addTrack(track.mediaStreamTrack);if(w&&w.srcObject&&w.srcObject!==ms){try{w.srcObject.addTrack(track.mediaStreamTrack)}catch(e){}}else if(w){w.srcObject=ms}}
     if(w)attach(w)});
   room.on(L.RoomEvent.TrackUnsubscribed,track=>{try{ms.removeTrack(track.mediaStreamTrack)}catch(e){}});
+  room.on(L.RoomEvent.DataReceived,(payload,pp,kind,topic)=>{if(topic!='state')return;try{const d=JSON.parse(new TextDecoder().decode(payload));if(!ST||!ST.sentAt||(+d.sentAt||0)>=(+ST.sentAt||0))applyState(d)}catch(e){}});
   room.on(L.RoomEvent.Disconnected,()=>{if(remote.room===room){remote.key='';remote.room=null;setTimeout(syncPull,2500)}});
   await room.connect(tk.url,tk.token);
 }
@@ -1714,13 +1717,13 @@ function segStart(){
   };seg.next=next;next();
 }
 function segStop(){clearTimeout(seg.timer);try{seg.rec&&seg.rec.state!='inactive'&&seg.rec.stop()}catch(e){}seg.rec=null}
-function segMark(ev){if(!(seg.rec||seg.list.length))return;const goal=ev.k=='goal';seg.want.push({ev,t:ev.t,until:ev.t+(goal?4.5:ev.m=='end'?24:8)});
-  if(goal&&seg.rec&&seg.next){clearTimeout(seg.timer);const r=seg.rec;seg.timer=setTimeout(()=>{try{r.state!='inactive'&&r.stop()}catch(e){}seg.next()},4600)}}
+function segMark(ev){if(!(seg.rec||seg.list.length))return;const goal=ev.k=='goal';const cut=goal||ev.k=='chance'||ev.m=='start';seg.want.push({ev,t:ev.t,until:ev.t+(ev.m=='end'?21:4.5)});
+  if(cut&&seg.rec&&seg.next){clearTimeout(seg.timer);const r=seg.rec;seg.timer=setTimeout(()=>{try{r.state!='inactive'&&r.stop()}catch(e){}seg.next()},4600)}}
 async function segFlush(){
   const done=[];
   for(const w of seg.want){
     const last=seg.list[seg.list.length-1];if(!last||(last.t1<w.until&&seg.rec))continue;
-    const parts=seg.list.filter(x=>x.t1>=w.t-(w.ev.m?1:12)&&x.t0<=w.until).slice(w.ev.m=='end'?-3:-2);if(!parts.length){done.push(w);continue}
+    const parts=seg.list.filter(x=>x.t1>=w.t-(w.ev.m=='end'?1:12)&&x.t0<=w.until).slice(w.ev.m=='end'?-3:-2);if(!parts.length){done.push(w);continue}
     const urls=[];
     for(const x of parts){const name=(ST&&ST.key||'clip').replace(/[^a-z0-9-]/gi,'').toLowerCase().slice(0,40)+'-'+Math.round(x.t0)+'-'+now().toString(36)+(/mp4/.test(x.blob.type)?'.mp4':'.webm');
       const {error}=await sb.storage.from('clips').upload(name,x.blob,{contentType:/mp4/.test(x.blob.type)?'video/mp4':'video/webm',upsert:true});if(!error)urls.push(sb.storage.from('clips').getPublicUrl(name).data.publicUrl)}
@@ -1958,7 +1961,7 @@ function act(a,el){
    case'ot':setRun(false);ST.per=2;ST.el=0;addEv('info','Verlängerung');break;
    case'ps':setRun(false);ST.per=3;addEv('info','Penaltyschiessen');break;
    case'psg':addEv('chance','Penalty verwandelt – '+nm(d.s),d.s);break;
-   case'fin':setRun(false);addEv('info','Abpfiff '+ST.h+':'+ST.a+' · Interviews folgen');ST.ev[0].m='end';segMark(ST.ev[0]);toast('Abklatschen wird für die Zusammenfassung aufgenommen – Kamera ca. 25 Sekunden draufhalten.');break;
+   case'fin':setRun(false);addEv('info','Abpfiff '+ST.h+':'+ST.a+' · Interviews folgen');ST.ev[0].m='end';segMark(ST.ev[0]);ST.endAt=now()+20000;toast('Abpfiff! Noch 20 Sekunden draufhalten (Abklatschen) – danach kommt automatisch die Werbung und der Stream endet.');break;
    case'goal':{d.s=='h'?ST.h++:ST.a++;const gs=isG(nm(d.s)),sc=gs&&S.sc?S.sc:'',n=gs?(sc?' – '+sc:S.nr?' – Nr. '+S.nr:''):'';addEv('goal','Tor '+nm(d.s)+n,d.s);segMark(ST.ev[0]);S.nr='';S.sc='';if(gs&&!n)quickScorer(ST.ev[0],nm(d.s));pushAll((isG(nm(d.s))?'⚽ TOR Grizzlys! ':'Tor '+nm(d.s)+' ')+ST.h+':'+ST.a,gName(g.h)+' – '+gName(g.a)+(n?' ·'+n.slice(2):''),'goal');if(sc)ST.ev[0].sc=sc;else if(gs&&S.nr)ST.ev[0].sc='#'+S.nr;ST.ban={t:'TOR '+ab(nm(d.s))+'!',s:(n?n.slice(3)+' · ':'')+ST.h+':'+ST.a,until:sSec()+5};S.nr='';S.sc='';break}
    case'tripod':S.tripod=!S.tripod;try{localStorage.setItem('gl_tripod',S.tripod?'1':'')}catch(e){}camExtras(true);renderSheet();return;
    case'dim':{$('sheet').hidden=true;const o=document.createElement('div');o.className='dimov';o.innerHTML='<div><div style="font-size:30px">🌙</div><b>Bildschirm abgedunkelt</b><br><span class="small">Der Stream läuft weiter. Tippen zum Aufwecken.</span></div>';o.onclick=()=>o.remove();$('cam').appendChild(o);return}
@@ -1980,7 +1983,8 @@ setInterval(()=>{
   if(ST&&ctrl()&&cam.stream&&!S.nocam&&['adIn','live','adOut'].includes(ST.phase)&&!pub&&now()>=(S.pubNext||0)&&navigator.onLine!==false){S.pubTry=(S.pubTry||0)+1;S.pubNext=now()+Math.min(15000,1500*S.pubTry);publish()}
   if(pub&&(!ST||['ended','setup'].includes(ST.phase)))unpublish();
   if(ST&&ctrl()&&iOwn()){
-    sampleStats(false);
+    try{sampleStats(false)}catch(e){console.warn(e)}
+    if(ST.phase=='live'&&ST.endAt&&now()>=ST.endAt){delete ST.endAt;segStop();setRun(false);ST.ss=sSec();ST.ad=AD;ST.adAt=now();ST.adI=(ST.adI||0)+1;try{sampleStats(true)}catch(e){}setPhase('adOut');toast('Outro-Werbung läuft – danach endet der Stream automatisch.')}
     if((ST.phase=='adIn'||ST.phase=='adOut')&&adLeft()<=0){if(ST.phase=='adIn'){ST.ss=0;ST.ssAt=now();setPhase('live');{const g=gameOf(ST.gid);if(g)pushAll('🔴 Jetzt live','Grizzlys Live: '+gName(g.h)+' – '+gName(g.a),'live')}if(!S.nocam){segStart()}saveGame(false)}else{setPhase('ended');if(S.nocam)finishCut();else stopRec()}}
     if(ST.phase=='live'&&ST.run&&ST.per<3){const free=ST.mode=='free',max=free?1800:ST.per==2?ST.len/4:ST.len;if(clock()>=max){setRun(false);ST.el=max;
       if(!free&&ST.per==0){addEv('info','1. Drittel beendet – Drittelpause');ST.per=1;ST.el=0;ST.brk=now();toast('1. Drittel vorbei. Drittelpause – drück «Zeit weiter», wenn das 2. Drittel beginnt.')}
@@ -2066,12 +2070,13 @@ async function clipSrc(u){S.clipBlobs=S.clipBlobs||{};if(S.clipBlobs[u])return S
   try{let src=u;const m=String(u).match(/\/storage\/v1\/object\/(?:public|sign)\/clips\/([^?]+)/);if(m&&sb){const {data}=await sb.storage.from('clips').createSignedUrl(decodeURIComponent(m[1]),3600);if(data&&data.signedUrl)src=data.signedUrl}
     const buf=await (await fetch(src)).arrayBuffer();const mp4=String.fromCharCode(...new Uint8Array(buf,4,4))=='ftyp';return S.clipBlobs[u]=URL.createObjectURL(new Blob([buf],{type:mp4?'video/mp4':'video/webm'}))}catch(e){return u}}
 function clipSegs(c){
-  const t=+c.t||0,W0=c.m=='start'?t-1:c.m=='end'?t:t-9,W1=c.m=='start'?t+7:c.m=='end'?t+22:t+(c.k=='goal'?4:3),segs=[];if(!c.clip||!c.clip.length)return segs;
+  /* Aufbau: Anpfiff = 10 s davor bis 4 s danach · Tor/Chance = 10 s davor in Echtzeit, dann der Abschluss nochmals in Zeitlupe · Abpfiff = 20 s Abklatschen */
+  const t=+c.t||0,W0=c.m=='start'?t-10:c.m=='end'?t:t-10,W1=c.m=='start'?t+4:c.m=='end'?t+20:t+2.5,segs=[];if(!c.clip||!c.clip.length)return segs;
   for(const u of c.clip){const m=u.match(/-(\d+)-[a-z0-9]+\.(?:webm|mp4)$/i),t0=m?+m[1]:null;
     if(t0==null){segs.push({u,from:0,to:1e9,at:null});continue}
-    const from=Math.max(0,W0-t0),to=W1-t0;if(to<=0||from>=21)continue;segs.push({u,from,to,at:t-t0})}
-  if(!segs.length)segs.push({u:c.clip[c.clip.length-1],from:0,to:c.m=='end'?22:1e9,at:null});
-  if(c.k=='goal'){const g=segs.find(x=>x.at!=null&&x.at>=x.from&&x.at<=x.to+.5);if(g)segs.push({u:g.u,from:Math.max(0,g.at-3.2),to:g.at+1.2,at:null,rate:.7,replay:1})}
+    const from=Math.max(0,W0-t0),to=W1-t0;if(to<=.3||from>=21)continue;segs.push({u,from,to,at:t-t0})}
+  if(!segs.length)segs.push({u:c.clip[c.clip.length-1],from:0,to:c.m=='end'?20:1e9,at:null});
+  if(!c.m&&(c.k=='goal'||c.k=='chance')){const g=segs.find(x=>x.at!=null&&x.at>=x.from-.5&&x.at<=x.to+.5);if(g)segs.push({u:g.u,from:Math.max(0,g.at-3),to:g.at+1,at:null,rate:.6,replay:1})}
   return segs}
 function reelCard(html,ms){return new Promise(res=>{const o=$('cov');if(!o)return res();o.innerHTML=html;o.className='cov card-on';setTimeout(res,ms)})}
 function reelSB(sc,live){const r={g:RL.g||S.reelR.g};return`<div class="sb rsb"><div>${isG(r.g.h)?BEAR(18):''}${esc(ab(r.g.h))}</div><div class="s">${sc[0]} : ${sc[1]}</div><div>${isG(r.g.a)?BEAR(18):''}${esc(ab(r.g.a))}</div>${live?`<div class="t">${esc(live)}</div>`:''}</div><div class="bug">${BEAR(26)}</div>`}
@@ -2093,13 +2098,12 @@ async function reelStart(i){
     if(!segs.length){await reelCard(`<div style="width:100%;height:100%;position:relative">${reelSB(sa,c.c)}<div class="rgoal" style="bottom:38%">${goal?`<div class="w1">${isG(who)?'TOOOR!':'TOR'}</div><div class="w2">${esc(who)} · ${sa[0]}:${sa[1]}</div>${c.sc?`<div class="w3">${esc(c.sc)}</div>`:''}`:`<div class="w1" style="background:linear-gradient(90deg,#f0b43c,#c98a12);color:#111">CHANCE ⭐</div>`}<div class="w3" style="opacity:.7">kein Video zu dieser Szene</div></div></div>`,2600);if(!alive())return;continue}if(L[i+1])L[i+1].clip.forEach(u=>clipSrc(u));if(L[i+2])L[i+2].clip.forEach(u=>clipSrc(u));
     for(const sg of segs){
       const src=await clipSrc(sg.u);if(!alive())return;
-      {const o=$('cov');o.className='cov';o.innerHTML=reelSB(sg.replay?sa:sc,c.c)+(sg.replay?'<div class="rtag">REPLAY · ZEITLUPE</div>':'');}
+      {const o=$('cov');o.className='cov';o.innerHTML=reelSB(sg.replay?sa:sc,c.c)+(sg.replay?'<div class="rtag">'+(goal?'DER ABSCHLUSS':'DIE CHANCE')+' · ZEITLUPE</div>':'');}
       let shown=false;
       await playSeg(v,src,sg,(err)=>{if(err){const o3=$('cov');if(o3)o3.innerHTML='<div class="rtag">Clip lädt nicht ('+(v.error&&v.error.code)+')</div>';return}
           if(v.muted&&RM.on){reelMusic(false);const mb=$('rmb');if(mb)mb.textContent='🔇'}
           const pg=$('rpg');if(pg)pg.style.width=Math.min(100,((i+(Math.min(1,(v.currentTime-sg.from)/Math.max(1,Math.min(sg.to,v.duration||sg.to)-sg.from))))/L.length)*100)+'%';
-          if(goal&&!sg.replay&&sg.at!=null&&!shown&&!sg.ramp&&v.currentTime>=sg.at-1.4){sg.ramp=1;v.playbackRate=.75;v.classList.add('zin')}
-          if(!c.m&&!sg.replay&&sg.at!=null&&!shown&&v.currentTime>=sg.at){shown=true;if(goal){v.pause();reelHit();const rl=$('reel');if(rl){rl.classList.remove('shake2');void rl.offsetWidth;rl.classList.add('shake2')}setTimeout(()=>{if(alive()){v.classList.remove('zin');v.playbackRate=1;v.play().catch(()=>{})}},950)}const o2=$('cov');if(o2){o2.innerHTML=reelSB(sa,c.c)+(goal?`<div class="rgoal"><div class="flash"></div><div class="w1">${isG(who)?'TOOOR!':'TOR'}</div><div class="w2">${esc(who)} · ${sa[0]}:${sa[1]}</div>${c.sc?`<div class="w3">${esc(c.sc)}</div>`:''}</div>`:`<div class="rgoal c"><div class="w1">CHANCE ⭐</div></div>`)}}},alive);
+                    if(!c.m&&!sg.replay&&sg.at!=null&&!shown&&v.currentTime>=sg.at){shown=true;if(goal){reelHit();const rl=$('reel');if(rl){rl.classList.remove('shake2');void rl.offsetWidth;rl.classList.add('shake2')}}const o2=$('cov');if(o2){o2.innerHTML=reelSB(sa,c.c)+(goal?`<div class="rgoal"><div class="flash"></div><div class="w1">${isG(who)?'TOOOR!':'TOR'}</div><div class="w2">${esc(who)} · ${sa[0]}:${sa[1]}</div>${c.sc?`<div class="w3">${esc(c.sc)}</div>`:''}</div>`:`<div class="rgoal c"><div class="w1">CHANCE ⭐</div></div>`)}}},alive);
       if(!alive())return;
     }
     $('reel')&&$('reel').classList.add('wipe');setTimeout(()=>$('reel')&&$('reel').classList.remove('wipe'),450);

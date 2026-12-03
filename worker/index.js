@@ -46,7 +46,7 @@ async function lkToken(env, identity, name, canPublish) {
   const head = b64url(te.encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' })));
   const body = b64url(te.encode(JSON.stringify({
     iss: env.LK_API_KEY, sub: identity, name, nbf: now - 10, exp: now + 6 * 3600,
-    video: { room: 'grizzlys-live', roomJoin: true, canPublish, canSubscribe: true, canPublishData: false }
+    video: { room: 'grizzlys-live', roomJoin: true, canPublish, canSubscribe: true, canPublishData: !!canPublish }
   })));
   const key = await crypto.subtle.importKey('raw', te.encode(env.LK_API_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = await crypto.subtle.sign('HMAC', key, te.encode(head + '.' + body));
