@@ -1,0 +1,31 @@
+name: Filme schneiden
+
+# Schneidet nach jedem Spiel die fertigen Videos (Zusammenfassung + Highlight-Film).
+# Läuft alle 20 Minuten jeweils ~18 Minuten lang und schaut alle 15 Sekunden nach neuen Spielen.
+# Braucht das Secret SUPABASE_SERVICE_KEY (Supabase → Project Settings → API Keys → secret / service_role).
+on:
+  schedule:
+    - cron: '*/20 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: films
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Werkzeuge
+        run: |
+          which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          mkdir -p /tmp/fonts
+          curl -sSL -o /tmp/fonts/Bungee-Regular.ttf https://github.com/google/fonts/raw/main/ofl/bungee/Bungee-Regular.ttf || true
+          (ls /usr/share/fonts/opentype/inter/Inter-ExtraBold.otf >/dev/null 2>&1) || sudo apt-get install -y -qq fonts-inter || true
+      - name: Filme schneiden
+        env:
+          SUPABASE_URL: https://gahwuwqpoddatgzcrprh.supabase.co
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python3 scripts/render_films.py --loop 18
