@@ -1719,10 +1719,10 @@ function segStart(){
   if(!cam.stream||!window.MediaRecorder||!sb)return;segStop();
   const next=()=>{
     if(!cam.stream||!ST||ST.phase!='live'){seg.rec=null;return}
-    let r;try{r=new MediaRecorder(cam.stream,{videoBitsPerSecond:2500000,audioBitsPerSecond:96000})}catch(e){try{r=new MediaRecorder(cam.stream)}catch(x){return}}
+    let r;const mt=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=h264','video/webm'].find(m=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m));try{r=new MediaRecorder(cam.stream,{...(mt?{mimeType:mt}:{}),videoBitsPerSecond:4000000,audioBitsPerSecond:96000})}catch(e){try{r=new MediaRecorder(cam.stream)}catch(x){return}}
     const parts=[],t0=sSec();r.ondataavailable=e=>e.data.size&&parts.push(e.data);
     r.onstop=()=>{seg.list.push({t0,t1:sSec(),blob:new Blob(parts,{type:r.mimeType||'video/webm'})});if(seg.list.length>5)seg.list.shift();segFlush()};
-    seg.rec=r;r.start();seg.timer=setTimeout(()=>{try{r.state!='inactive'&&r.stop()}catch(e){}next()},20000);
+    seg.rec=r;r.start();seg.timer=setTimeout(()=>{try{r.state!='inactive'&&r.stop()}catch(e){}next()},10000);
   };seg.next=next;next();
 }
 function segStop(){clearTimeout(seg.timer);try{seg.rec&&seg.rec.state!='inactive'&&seg.rec.stop()}catch(e){}seg.rec=null}
