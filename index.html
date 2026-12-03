@@ -279,6 +279,15 @@ input,select{min-height:48px;padding:10px 14px;border-radius:12px;border:1.5px s
 @media (max-width:760px),(prefers-reduced-motion:reduce){*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
 .sec,.scard{content-visibility:auto;contain-intrinsic-size:auto 420px}
 #wv{background:#000}
+.lrp{position:absolute;inset:0;z-index:4;background:#000;animation:lrpIn .45s cubic-bezier(.2,.9,.2,1)}.lrp.out{animation:lrpOut .45s forwards}
+.lrp video{width:100%;height:100%;object-fit:contain;display:block}
+.lrptag{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:#ff6600;color:#111;font:800 clamp(11px,1.6vw,14px)/1 Inter;letter-spacing:.18em;padding:9px 14px;border-radius:8px;box-shadow:0 8px 24px #0008}
+.lrptag .dot{width:8px;height:8px;border-radius:50%;background:#111;animation:blink 1s infinite}
+.lrpinfo{position:absolute;left:14px;bottom:14px;background:#000c;color:#fff;font-weight:800;padding:8px 12px;border-radius:10px;font-size:clamp(12px,1.8vw,15px)}
+.lrpx{position:absolute;right:12px;bottom:12px;background:#ffffffe6;color:#111;border:0;border-radius:999px;padding:9px 14px;font:800 13px/1 Inter;cursor:pointer}
+.lrpwipe{position:absolute;inset:0;pointer-events:none}.lrp.wipe .lrpwipe,.lrp .lrpwipe{background:linear-gradient(100deg,transparent 30%,#ff6600 45%,#ffb37a 50%,#ff6600 55%,transparent 70%);background-size:300% 100%;background-position:-20% 0;animation:rWipe .5s ease-in-out}
+@media (max-width:560px){.lrpinfo{left:8px;bottom:8px;padding:6px 9px;font-size:11px;max-width:62%}.lrpx{right:8px;bottom:8px;padding:7px 10px;font-size:11px}.lrpx .lg2{display:none}.lrptag{top:8px;padding:7px 10px}}
+@keyframes lrpIn{from{opacity:0;transform:scale(1.06)}}@keyframes lrpOut{to{opacity:0;transform:scale(.97)}}@keyframes blink{50%{opacity:.25}}
 </style>
 </head>
 <body>
@@ -1029,6 +1038,33 @@ function rWatch(){
   attach($('wv'));lastRev=-1;paintWatch();paintChat();paintConn();
 }
 let lastRev=-1;
+/* Ein Stück eines Clips abspielen: zuverlässig an die richtige Stelle springen (auch wenn derselbe Clip nochmals kommt) */
+function playSeg(v,src,sg,onTime,alive){return new Promise(res=>{let done=false,started=false;const fin=()=>{if(done)return;done=true;clearTimeout(to);v.ontimeupdate=v.onended=v.onerror=v.onloadedmetadata=v.onseeked=null;res()};
+  const go=()=>{if(started)return;started=true;v.playbackRate=sg.rate||1;v.play().catch(()=>{v.muted=true;v.play().catch(fin)})};
+  const seek=()=>{const t=Math.min(sg.from,Math.max(0,(isFinite(v.duration)?v.duration:99)-1));if(Math.abs(v.currentTime-t)<.05){go();return}v.onseeked=()=>{v.onseeked=null;go()};try{v.currentTime=t}catch(e){go()}};
+  v.ontimeupdate=()=>{if(alive&&!alive())return fin();if(!started)return;onTime&&onTime();if(v.currentTime>=sg.to)fin()};v.onended=fin;v.onerror=()=>{onTime&&onTime('err');fin()};
+  const to=setTimeout(fin,Math.max(8000,((sg.to-sg.from)/(sg.rate||1))*1000+6000));
+  const same=v.currentSrc===src||v.src===src;if(same&&v.readyState>=1){v.pause();seek()}else{v.onloadedmetadata=seek;v.src=src;v.load()}})}
+/* ---------- Live-Wiederholung nach einem Tor ---------- */
+let LRP={tok:0};
+function liveReplayCheck(){if(!ST||ST.phase!='live'||!ST.rp||cam.stream)return;const rp=ST.rp;if(S.rpSeen===rp.id)return;S.rpSeen=rp.id;if(Math.abs(now()-(+rp.at||0))>60000)return;liveReplay(rp)}
+async function liveReplay(rp){
+  const pl=$('pl');if(!pl||!rp.clip||!rp.clip.length)return;const tok=++LRP.tok,live=$('wv');
+  const segs=[];for(const u of rp.clip){const m=u.match(/-(\d+)-[a-z0-9]+\.(?:webm|mp4)$/i),t0=m?+m[1]:0,from=Math.max(0,rp.t-6-t0),to=rp.t+2-t0;if(to>0&&from<21)segs.push({u,from,to,at:rp.t-t0})}
+  if(!segs.length)segs.push({u:rp.clip[rp.clip.length-1],from:0,to:1e9,at:null});
+  const g0=segs.find(x=>x.at!=null&&x.at>=x.from&&x.at<=x.to+.5);if(g0)segs.push({u:g0.u,from:Math.max(0,g0.at-2.5),to:g0.at+.6,rate:.5,replay:1});
+  const srcs=await Promise.all(rp.clip.map(clipSrc));if(tok!==LRP.tok||!$('pl'))return;
+  let box=$('lrp');if(box)box.remove();box=document.createElement('div');box.id='lrp';box.className='lrp';
+  const who=rp.s=='a'?(gameOf(ST.gid)||{}).a:(gameOf(ST.gid)||{}).h;
+  box.innerHTML=`<video playsinline preload="auto"></video><div class="lrpwipe"></div><div class="lrptag"><span class="dot"></span>WIEDERHOLUNG</div><div class="lrpinfo">⚽ ${esc(rp.x||'Tor')} · ${esc(rp.c||'')}</div><button class="lrpx" type="button"><span class="lg2">Zurück zu </span>Live ✕</button>`;
+  pl.appendChild(box);const v=box.querySelector('video');const liveMuted=live?live.muted:true;v.muted=liveMuted;if(live)live.muted=true;
+  const end=()=>{if(tok!==LRP.tok)return;LRP.tok++;box.classList.add('out');setTimeout(()=>box.remove(),450);const w=$('wv');if(w)w.muted=liveMuted};
+  box.querySelector('.lrpx').onclick=e=>{e.stopPropagation();end()};
+  for(const sg of segs){if(tok!==LRP.tok)return;const src=srcs[rp.clip.indexOf(sg.u)]||sg.u;
+    if(sg.replay){const tg=box.querySelector('.lrptag');if(tg)tg.innerHTML='<span class="dot"></span>ZEITLUPE';box.classList.remove('wipe');void box.offsetWidth;box.classList.add('wipe')}
+    await playSeg(v,src,sg,null,()=>tok===LRP.tok)}
+  end();
+}
 /* Nur Geändertes neu zeichnen: Bilder (Logos) werden nicht jede Sekunde neu geladen und flackern nicht */
 function morphNode(a,b){
   if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName){a.replaceWith(b);return}
@@ -1042,7 +1078,7 @@ function morphNode(a,b){
 }
 function morph(el,html){if(!el)return;if(el._mh===html)return;el._mh=html;if(!el.firstChild){el.innerHTML=html;return}const t=document.createElement('template');t.innerHTML=html;
   const ac=[...el.childNodes],bc=[...t.content.childNodes];for(let i=0;i<Math.max(ac.length,bc.length);i++){if(!ac[i])el.appendChild(bc[i]);else if(!bc[i])ac[i].remove();else morphNode(ac[i],bc[i])}}
-function paintWatch(){
+function paintWatch(){liveReplayCheck();
   const g=gameOf(S.gid),o=$('wov');if(!o||!g)return;
   if(ST&&ST.gid==g.id&&(ST.phase=='adIn'||ST.phase=='adOut')){const k=ST.phase+ST.adAt;if(o.dataset.adk!==k){o.innerHTML=(AD_V2_LIVE?adHTML2:adHTML)(g,ST.phase);o.dataset.adk=k;o._mh='';o._sc='';const w=$('wv');if(AD_V2_LIVE&&w&&!w.muted&&!cam.stream)sfxPlay(ST.phase,AD-adLeft())}adTick(o)}
   else{if(o.dataset.adk){delete o.dataset.adk;o.innerHTML='';o._mh='';sfxStop()}morph(o,overlay(g))}
@@ -1254,10 +1290,11 @@ function segStart(){
     const parts=[],t0=sSec();r.ondataavailable=e=>e.data.size&&parts.push(e.data);
     r.onstop=()=>{seg.list.push({t0,t1:sSec(),blob:new Blob(parts,{type:r.mimeType||'video/webm'})});if(seg.list.length>3)seg.list.shift();segFlush()};
     seg.rec=r;r.start();seg.timer=setTimeout(()=>{try{r.state!='inactive'&&r.stop()}catch(e){}next()},20000);
-  };next();
+  };seg.next=next;next();
 }
 function segStop(){clearTimeout(seg.timer);try{seg.rec&&seg.rec.state!='inactive'&&seg.rec.stop()}catch(e){}seg.rec=null}
-function segMark(ev){if(seg.rec||seg.list.length)seg.want.push({ev,t:ev.t,until:ev.t+8})}
+function segMark(ev){if(!(seg.rec||seg.list.length))return;const goal=ev.k=='goal';seg.want.push({ev,t:ev.t,until:ev.t+(goal?4.5:8)});
+  if(goal&&seg.rec&&seg.next){clearTimeout(seg.timer);const r=seg.rec;seg.timer=setTimeout(()=>{try{r.state!='inactive'&&r.stop()}catch(e){}seg.next()},4600)}}
 async function segFlush(){
   const done=[];
   for(const w of seg.want){
@@ -1266,7 +1303,8 @@ async function segFlush(){
     const urls=[];
     for(const x of parts){const name=(ST&&ST.key||'clip').replace(/[^a-z0-9-]/gi,'').toLowerCase().slice(0,40)+'-'+Math.round(x.t0)+'-'+now().toString(36)+(/mp4/.test(x.blob.type)?'.mp4':'.webm');
       const {error}=await sb.storage.from('clips').upload(name,x.blob,{contentType:/mp4/.test(x.blob.type)?'video/mp4':'video/webm',upsert:true});if(!error)urls.push(sb.storage.from('clips').getPublicUrl(name).data.publicUrl)}
-    if(urls.length){w.ev.clip=urls;saveGame(false)}
+    if(urls.length){w.ev.clip=urls;saveGame(false);
+      if(w.ev.k=='goal'&&ST&&ST.phase=='live'){ST.rp={id:'rp'+now().toString(36),t:w.t,clip:urls,x:w.ev.x,s:w.ev.s,c:w.ev.c,at:now()};broadcast()}}
     done.push(w);
   }
   seg.want=seg.want.filter(w=>!done.includes(w));
@@ -1587,17 +1625,11 @@ async function reelStart(i){
     const segs=clipSegs(c);if(L[i+1])L[i+1].clip.forEach(u=>clipSrc(u));if(L[i+2])L[i+2].clip.forEach(u=>clipSrc(u));
     for(const sg of segs){
       const src=await clipSrc(sg.u);if(!alive())return;
-      await new Promise(res=>{
-        let shown=false,done=false;const fin=()=>{if(done)return;done=true;v.ontimeupdate=v.onended=v.onerror=null;res()};
-        const o=$('cov');o.className='cov';o.innerHTML=reelSB(sg.replay?sa:sc,c.c)+(sg.replay?'<div class="rtag">REPLAY · ZEITLUPE</div>':'');
-        v.onloadedmetadata=()=>{try{v.currentTime=Math.min(sg.from,Math.max(0,(v.duration||99)-1))}catch(e){}v.playbackRate=sg.rate||1;v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})};
-        v.ontimeupdate=()=>{if(!alive())return fin();
+      {const o=$('cov');o.className='cov';o.innerHTML=reelSB(sg.replay?sa:sc,c.c)+(sg.replay?'<div class="rtag">REPLAY · ZEITLUPE</div>':'');}
+      let shown=false;
+      await playSeg(v,src,sg,(err)=>{if(err){const o3=$('cov');if(o3)o3.innerHTML='<div class="rtag">Clip lädt nicht ('+(v.error&&v.error.code)+')</div>';return}
           const pg=$('rpg');if(pg)pg.style.width=Math.min(100,((i+(Math.min(1,(v.currentTime-sg.from)/Math.max(1,Math.min(sg.to,v.duration||sg.to)-sg.from))))/L.length)*100)+'%';
-          if(!sg.replay&&sg.at!=null&&!shown&&v.currentTime>=sg.at){shown=true;const o2=$('cov');if(o2){o2.innerHTML=reelSB(sa,c.c)+(goal?`<div class="rgoal"><div class="flash"></div><div class="w1">${isG(who)?'TOOOR!':'TOR'}</div><div class="w2">${esc(who)} · ${sa[0]}:${sa[1]}</div>${c.sc?`<div class="w3">${esc(c.sc)}</div>`:''}</div>`:`<div class="rgoal c"><div class="w1">CHANCE ⭐</div></div>`)}}
-          if(v.currentTime>=sg.to)fin()};
-        v.onended=fin;v.onerror=()=>{const o3=$('cov');if(o3)o3.innerHTML='<div class="rtag">Clip lädt nicht ('+(v.error&&v.error.code)+')</div>';setTimeout(fin,1500)};
-        v.src=src;v.load();
-      });
+          if(!sg.replay&&sg.at!=null&&!shown&&v.currentTime>=sg.at){shown=true;const o2=$('cov');if(o2){o2.innerHTML=reelSB(sa,c.c)+(goal?`<div class="rgoal"><div class="flash"></div><div class="w1">${isG(who)?'TOOOR!':'TOR'}</div><div class="w2">${esc(who)} · ${sa[0]}:${sa[1]}</div>${c.sc?`<div class="w3">${esc(c.sc)}</div>`:''}</div>`:`<div class="rgoal c"><div class="w1">CHANCE ⭐</div></div>`)}}},alive);
       if(!alive())return;
     }
     $('reel')&&$('reel').classList.add('wipe');setTimeout(()=>$('reel')&&$('reel').classList.remove('wipe'),450);
