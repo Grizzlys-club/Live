@@ -1052,7 +1052,7 @@ async function liveReplay(rp){
   const pl=$('pl');if(!pl||!rp.clip||!rp.clip.length)return;const tok=++LRP.tok,live=$('wv');
   const segs=[];for(const u of rp.clip){const m=u.match(/-(\d+)-[a-z0-9]+\.(?:webm|mp4)$/i),t0=m?+m[1]:0,from=Math.max(0,rp.t-6-t0),to=rp.t+2-t0;if(to>0&&from<21)segs.push({u,from,to,at:rp.t-t0})}
   if(!segs.length)segs.push({u:rp.clip[rp.clip.length-1],from:0,to:1e9,at:null});
-  const g0=segs.find(x=>x.at!=null&&x.at>=x.from&&x.at<=x.to+.5);if(g0)segs.push({u:g0.u,from:Math.max(0,g0.at-2.5),to:g0.at+.6,rate:.5,replay:1});
+  const g0=segs.find(x=>x.at!=null&&x.at>=x.from&&x.at<=x.to+.5);if(g0)segs.push({u:g0.u,from:Math.max(0,g0.at-2.5),to:g0.at+.8,rate:.7,replay:1});
   const srcs=await Promise.all(rp.clip.map(clipSrc));if(tok!==LRP.tok||!$('pl'))return;
   let box=$('lrp');if(box)box.remove();box=document.createElement('div');box.id='lrp';box.className='lrp';
   const who=rp.s=='a'?(gameOf(ST.gid)||{}).a:(gameOf(ST.gid)||{}).h;
@@ -1606,7 +1606,7 @@ function clipSegs(c){
     if(t0==null){segs.push({u,from:0,to:1e9,at:null});continue}
     const from=Math.max(0,W0-t0),to=W1-t0;if(to<=0||from>=21)continue;segs.push({u,from,to,at:t-t0})}
   if(!segs.length)segs.push({u:c.clip[c.clip.length-1],from:0,to:1e9,at:null});
-  if(c.k=='goal'){const g=segs.find(x=>x.at!=null&&x.at>=x.from&&x.at<=x.to+.5);if(g)segs.push({u:g.u,from:Math.max(0,g.at-3.2),to:g.at+1.2,at:null,rate:.45,replay:1})}
+  if(c.k=='goal'){const g=segs.find(x=>x.at!=null&&x.at>=x.from&&x.at<=x.to+.5);if(g)segs.push({u:g.u,from:Math.max(0,g.at-3.2),to:g.at+1.2,at:null,rate:.7,replay:1})}
   return segs}
 function reelCard(html,ms){return new Promise(res=>{const o=$('cov');if(!o)return res();o.innerHTML=html;o.className='cov card-on';setTimeout(res,ms)})}
 function reelSB(sc,live){const r=S.reelR;return`<div class="sb rsb"><div>${isG(r.g.h)?BEAR(18):''}${esc(ab(r.g.h))}</div><div class="s">${sc[0]} : ${sc[1]}</div><div>${isG(r.g.a)?BEAR(18):''}${esc(ab(r.g.a))}</div>${live?`<div class="t">${esc(live)}</div>`:''}</div><div class="bug">${BEAR(26)}</div>`}
