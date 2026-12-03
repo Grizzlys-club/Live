@@ -122,6 +122,18 @@ export default {
       }
 
       // Push-Benachrichtigungen an alle (nur Admins)
+      // Neue Anmeldung: Admins per Push informieren (nur einmal pro neuem Konto, die Datenbank prüft das)
+      if (p === '/push/newuser' && req.method === 'POST') {
+        if (!env.VAPID_PRIVATE || !env.VAPID_PUBLIC) return json({ sent: 0 }, 200, h);
+        const r = await fetch(env.SUPABASE_URL + '/rest/v1/rpc/pending_notify_targets', { method: 'POST', body: '{}', headers: { apikey: env.SUPABASE_KEY, authorization: 'Bearer ' + user.token, 'content-type': 'application/json' } });
+        if (!r.ok) return json({ sent: 0 }, 200, h);
+        const subs = await r.json();
+        if (!Array.isArray(subs) || !subs.length) return json({ sent: 0 }, 200, h);
+        const nm = String(subs[0].name || 'Jemand').slice(0, 40);
+        const msg = JSON.stringify({ title: '👤 Neue Anmeldung', body: nm + ' wartet auf deine Freigabe.', url: 'https://grizzlys-club.github.io/Live/#live', tag: 'grizzlys-newuser' });
+        let ok = 0; await Promise.all(subs.map(async s => { try { const st = await sendPush(s, msg, env); if (st >= 200 && st < 300) ok++; } catch (e) {} }));
+        return json({ sent: ok }, 200, h);
+      }
       if (p === '/push/send' && req.method === 'POST') {
         if (!env.VAPID_PRIVATE || !env.VAPID_PUBLIC) return json({ error: 'Push ist nicht eingerichtet' }, 501, h);
         if (!(await isAdmin(user, env))) return json({ error: 'Nur Admins' }, 403, h);

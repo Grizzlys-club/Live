@@ -309,6 +309,8 @@ input,select{min-height:48px;padding:10px 14px;border-radius:12px;border:1.5px s
 .reel.shake2{animation:shake2 .5s}@keyframes shake2{15%{transform:translate(-8px,4px)}30%{transform:translate(8px,-4px)}45%{transform:translate(-6px,3px)}60%{transform:translate(5px,-2px)}80%{transform:translate(-2px,1px)}}
 .tsrow{display:flex;align-items:center;gap:14px;background:#ffffff12;border-radius:14px;padding:10px 18px;font-size:clamp(16px,2.6vw,24px);animation:rUp1 .5s both}.tsrow b{font-family:Bungee}.tsrow i{font-style:normal;color:#ffb37a;margin-left:auto;font-weight:800}
 .reel .cov .rgoal .w1{text-shadow:0 0 30px #ff660099}
+.pollb{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:46px;border:1px solid #ffffff22;border-radius:12px;background:#ffffff0a;color:#fff;font:700 15px Inter;padding:0 14px;cursor:pointer;text-align:left}
+.pollb span{position:absolute;left:0;top:0;bottom:0;background:#ff660040;transition:width .5s}.pollb b,.pollb i{position:relative}.pollb i{font-style:normal;color:#ffb37a}.pollb.on{border-color:#ff6600}
 </style>
 </head>
 <body>
@@ -498,7 +500,9 @@ async function onSession(session){
   let isAdm=false;try{const r=await sb.rpc('is_admin');isAdm=r.data===true}catch(e){}
   let codeOk=false;try{codeOk=localStorage.getItem('gl_admin_'+u.id)==='1'}catch(e){}
   S.admin=isAdm&&codeOk;S.adminPending=isAdm&&!codeOk;
+  if(!isAdm){try{const r=await sb.rpc('admin_needs_mfa');if(r.data===true)setTimeout(mfaPrompt,300)}catch(e){}}
   S.status='ok';if(!isAdm){try{const r=await sb.rpc('my_status');if(!r.error&&typeof r.data=='string')S.status=r.data}catch(e){}}
+  if(S.status=='wartet'&&CFG.worker){try{if(!localStorage.getItem('gl_nu_'+u.id)){localStorage.setItem('gl_nu_'+u.id,'1');cfApi('/push/newuser','POST',{}).catch(()=>{})}}catch(e){}}
   if(S.status!='ok'){if(view()=='login'||location.hash=='#login')afterLogin();else rerender();clearInterval(S.stTimer);S.stTimer=setInterval(async()=>{try{const r=await sb.rpc('my_status');if(r.data=='ok'){clearInterval(S.stTimer);S.status='ok';sbJoin();toast('✅ Dein Konto wurde freigegeben – willkommen!');rerender()}else if(r.data&&r.data!==S.status){S.status=r.data;rerender()}}catch(e){}},20000);return}
   sbJoin();
   if(S.adminPending)setTimeout(askCode,300);
@@ -513,6 +517,7 @@ async function sbJoin(){
    .on('postgres_changes',{event:'*',schema:'public',table:'live_state'},p=>{const r=p.new;if(r&&r.id=='current'&&r.state)applyState(r.state);if(r&&r.id=='video')onVideo(r.state)})
    .on('postgres_changes',{event:'*',schema:'public',table:'votes'},()=>{if(ST&&ST.key)loadVotes(ST.key)})
    .on('postgres_changes',{event:'*',schema:'public',table:'tips'},()=>loadTips(S.gid))
+   .on('postgres_changes',{event:'*',schema:'public',table:'poll_votes'},p=>{const r=p.new||p.old;if(r&&ST&&ST.poll&&r.poll_id==ST.poll.id)loadPoll(ST.poll.id)})
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'chat'},p=>{const r=p.new;if(r)addChat(r)})
    .on('postgres_changes',{event:'DELETE',schema:'public',table:'chat'},p=>{const id=p.old&&p.old.id;const i=chat.findIndex(m=>m.id==id);if(i>=0){chat.splice(i,1);paintChat()}})
    .subscribe(async st=>{S.conn=st==='SUBSCRIBED';paintConn();if(S.conn){try{await sbChan.track({n:S.name.slice(0,30),at:now(),w:location.hash.slice(1,40)})}catch(e){}}});
@@ -679,13 +684,15 @@ function rHome(){
     <div class="card" style="display:grid;gap:10px"><h3>🛡 Admins</h3><p class="small mut" style="margin:0">Die Person registriert sich zuerst auf der Seite. Danach hier die E-Mail eintragen. Der Admin-Code ist für alle derselbe.</p>
      <div class="row" style="flex-wrap:nowrap"><input id="aemail" type="email" placeholder="email@beispiel.ch" style="flex:1"><button class="btn red" data-a="aadd">＋</button></div><div id="alist" class="small mut">Wird geladen …</div></div>
     <div class="card" style="display:grid;gap:10px;grid-column:1/-1"><div class="row" style="justify-content:space-between"><h3>👤 Nutzer <span id="ubadge" class="pill" style="background:#ff6600;color:#111"></span></h3><input id="usearch" placeholder="Suchen …" style="max-width:220px"></div><div id="ulist" class="small mut">Wird geladen …</div></div>
+    <div class="card" style="display:grid;gap:10px"><h3>🔐 Zwei-Faktor für dein Admin-Konto</h3><div id="mfa" class="small mut" style="display:grid;gap:8px">Wird geladen …</div></div>
+    <div class="card" style="display:grid;gap:10px"><h3>🚩 Gemeldete Nachrichten <span id="repbadge" class="pill" style="background:#ff6600;color:#111"></span></h3><div id="reps" style="display:grid;gap:6px">Wird geladen …</div></div>
     <div class="card" style="display:grid;gap:10px"><h3>⛽ Gratis-Kontingent</h3><div id="quota" class="small mut">Wird berechnet …</div></div>
     <div class="card" style="display:grid;gap:10px"><h3>🖨 QR-Plakat für die Halle</h3><p class="small mut" style="margin:0">A4 zum Ausdrucken mit QR-Code und den heutigen Livestreams.</p><a class="btn red" href="#plakat" target="_blank" style="justify-self:start">Plakat öffnen</a></div>
     <div class="card" style="display:grid;gap:10px"><h3>📊 Statistik</h3><div id="stats" class="small mut">Wird geladen …</div></div>
    </div>
    </div></section>`:''}
   <p class="note">Spiele, Resultate und Sponsoren: grizzlys.club, Stand 30.11.2026. Die gestreamten Spiele (Heimspiele) sind ein Vorschlag.</p>`;
-  bindAdmin();paintPush();if(ctrl()){loadUsers().then(()=>{const n=(S.users||[]).filter(u=>u.status=='wartet').length;if(n&&!S.waitToast){S.waitToast=1;toast('⏳ '+n+' neue '+(n==1?'Anmeldung wartet':'Anmeldungen warten')+' auf Freigabe – unten in der Verwaltung.')}});loadQuota()}
+  bindAdmin();paintPush();if(ctrl()){loadUsers().then(()=>{const n=(S.users||[]).filter(u=>u.status=='wartet').length;if(n&&!S.waitToast){S.waitToast=1;toast('⏳ '+n+' neue '+(n==1?'Anmeldung wartet':'Anmeldungen warten')+' auf Freigabe – unten in der Verwaltung.')}});loadQuota();mfaCard();loadReports();cleanupClips().then(n=>{if(n)toast('🧹 '+n+' alte Clips (älter als 60 Tage) gelöscht – Speicher frei.')})}
 }
 async function loadUsers(){if(!sb||!ctrl())return;const {data,error}=await sb.rpc('admin_list_users');S.users=error?null:(data||[]);S.usersErr=error?error.message:'';paintUsers();
   const q=$('usearch');if(q)q.oninput=()=>paintUsers()}
@@ -1063,7 +1070,7 @@ function rWatch(){
    ${ctrl()?liveBtn(g,'red'):''}</div>
   <div class="wgrid"><div><div class="player" id="pl"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice">${rinkSVG()}</svg><video id="wv" playsinline muted autoplay hidden></video><div class="ov" id="wov"></div><div class="floats" id="fl"></div></div>
     <div class="row" style="justify-content:space-between;margin-top:14px"><div class="react">${['🔥','👏','🐻','😱','🥅'].map(e=>`<button data-a="react" data-e="${e}" aria-label="Reaktion ${e}">${e}</button>`).join('')}</div><span id="conn" class="conn"></span></div>
-    <div class="row" id="dvrbar" style="margin-top:12px" hidden><span class="small mut">Verpasst?</span><button class="btn sm" data-a="dvr" data-s="10">⏪ 10 s</button><button class="btn sm" data-a="dvr" data-s="30">⏪ 30 s</button><button class="btn sm" data-a="dvr" data-s="60">⏪ 1 Min</button><button class="btn sm" data-a="dvr" data-s="180">⏪ 3 Min</button></div><div class="row" style="margin-top:12px"><button class="btn sm" data-a="share">↗ Teilen</button>${!g.test&&!live?'<button class="btn sm" data-a="ics">📅 In Kalender</button>':''}<button class="btn sm" data-a="sound" aria-pressed="${S.fx?'true':'false'}">${S.fx?'🔔 Tor-Alarm an':'🔕 Tor-Alarm aus'}</button><button class="btn sm" data-a="fs">⛶ Vollbild</button>${CFG.worker&&!cam.stream?'<button class="btn sm" data-a="mute">🔇 Ton aus</button>':''}${ctrl()&&live?'<button class="btn sm" data-a="pult">🎛 Spielstand-Pult</button>':''}</div></div>
+    <div id="pollc" style="margin-top:12px" hidden></div><div class="row" id="dvrbar" style="margin-top:12px" hidden><span class="small mut">Verpasst?</span><button class="btn sm" data-a="dvr" data-s="10">⏪ 10 s</button><button class="btn sm" data-a="dvr" data-s="30">⏪ 30 s</button><button class="btn sm" data-a="dvr" data-s="60">⏪ 1 Min</button><button class="btn sm" data-a="dvr" data-s="180">⏪ 3 Min</button></div><div class="row" style="margin-top:12px"><button class="btn sm" data-a="share">↗ Teilen</button>${!g.test&&!live?'<button class="btn sm" data-a="ics">📅 In Kalender</button>':''}<button class="btn sm" data-a="sound" aria-pressed="${S.fx?'true':'false'}">${S.fx?'🔔 Tor-Alarm an':'🔕 Tor-Alarm aus'}</button><button class="btn sm" data-a="fs">⛶ Vollbild</button>${CFG.worker&&!cam.stream?'<button class="btn sm" data-a="mute">🔇 Ton aus</button>':''}${ctrl()&&live?'<button class="btn sm" data-a="pult">🎛 Spielstand-Pult</button>':''}</div></div>
    <div style="display:grid;gap:14px;align-content:start">
     <div class="card"><div class="seg" style="width:100%"><button data-a="wtab" data-t="tick" class="${S.wtab=='tick'?'on':''}" style="flex:1">Ticker</button><button data-a="wtab" data-t="chat" class="${S.wtab=='chat'?'on':''}" style="flex:1">Chat</button></div>
      <ul class="feed" id="tick" ${S.wtab=='tick'?'':'hidden'}></ul>
@@ -1145,7 +1152,7 @@ async function shareGoalVideo(c,r){
   const out=cv.captureStream(30);if(dest)dest.stream.getAudioTracks().forEach(t=>out.addTrack(t));
   const mime=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||'';
   const rec=new MediaRecorder(out,mime?{mimeType:mime,videoBitsPerSecond:5000000}:{}),parts=[];rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
-  const who=c.s=='a'?r.g.a:r.g.h,sb0=c._b||[0,0],sa=c._a||[0,0];let goalSeen=false,run=true,tot=segs.reduce((a,sg)=>a+Math.max(1,Math.min(sg.to,21)-sg.from),0),doneT=0;
+  if(c._g)r={...r,g:{...r.g,...c._g},date:c._d||r.date};const who=c.s=='a'?r.g.a:r.g.h,sb0=c._b||[0,0],sa=c._a||[0,0];let goalSeen=false,run=true,tot=segs.reduce((a,sg)=>a+Math.max(1,Math.min(sg.to,21)-sg.from),0),doneT=0;
   const draw=()=>{if(!run)return;x.fillStyle='#0d0d0d';x.fillRect(0,0,W,H);
     if(v.readyState>=2){x.save();try{x.filter='blur(28px) brightness(.45)'}catch(e){}const sc=H/v.videoHeight;x.drawImage(v,(W-v.videoWidth*sc)/2,0,v.videoWidth*sc,H);x.restore();x.filter='none';
       const vh=W*v.videoHeight/v.videoWidth;x.drawImage(v,0,(H-vh)/2,W,vh)}
@@ -1219,6 +1226,59 @@ async function loadQuota(){const el=$('quota');if(!el||!sb)return;const m=monthN
   const gb=vmin*60*3.1e6/8/1e9,bar=(v,max,unit,dec=0)=>{const pc=Math.min(100,v/max*100),col=pc>85?'#ff4d4d':pc>60?'#f0b43c':'#3ccf6e';return`<div style="display:grid;gap:4px"><div class="row" style="justify-content:space-between"><span>${unit}</span><b>${v.toFixed(dec)} / ${max} ${unit.split(' ').pop()=='MB'?'':''}</b></div><div class="rprog" style="height:8px"><i style="width:${pc}%;background:${col}"></i></div><div class="small mut">noch frei: ${Math.max(0,max-v).toFixed(dec)}</div></div>`};
   el.innerHTML=`<div style="display:grid;gap:12px">${bar(gb,50,'Video diesen Monat (GB)',1)}${bar(vmin,5000,'Zuschauer-Minuten diesen Monat')}${bar(storeMB,1000,'Speicher für Clips (MB)')}
    <p class="small mut" style="margin:0">${streams} ${streams==1?'Stream':'Streams'} diesen Monat · ${clips} Clips gespeichert. Video und Minuten sind eine Schätzung aus den Zuschauerzahlen, der Speicher ist genau. Ist etwas aufgebraucht, kostet es <b>nichts</b> – der Teil pausiert bis zum nächsten Monat (Video am 1., Speicher bis du Clips löschst).</p></div>`}
+
+/* ========== Zwei-Faktor für Admins (Code aus einer Authenticator-App) ========== */
+async function mfaPrompt(){if(!sb||!sb.auth.mfa)return;let f;try{const {data}=await sb.auth.mfa.listFactors();f=data&&data.totp&&data.totp.find(x=>x.status=='verified')}catch(e){}if(!f)return;
+  $('modal').hidden=false;$('modal').innerHTML=`<form class="card" id="mff" style="display:grid;gap:10px;max-width:420px"><h2 class="w" style="font-size:22px">🔐 Admin-Bestätigung</h2><p class="small mut" style="margin:0">Gib den 6-stelligen Code aus deiner Authenticator-App ein.</p>
+   <input id="mfc" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="123456" style="font:800 24px Inter;letter-spacing:.3em;text-align:center"><p id="mfe" class="small" style="color:#ff8a3d;margin:0" hidden></p>
+   <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-a="modalx">Später</button><button class="btn red">Bestätigen</button></div></form>`;
+  $('mfc').focus();$('mff').onsubmit=async e=>{e.preventDefault();const {error}=await sb.auth.mfa.challengeAndVerify({factorId:f.id,code:$('mfc').value.trim()});
+    if(error){const m=$('mfe');m.textContent='Der Code stimmt nicht. Bitte nochmals.';m.hidden=false;return}
+    $('modal').hidden=true;toast('✅ Admin bestätigt');const {data}=await sb.auth.getSession();sbUid=null;onSession(data.session)}}
+async function mfaCard(){const el=$('mfa');if(!el||!sb||!sb.auth.mfa)return;let fs=[];try{const {data}=await sb.auth.mfa.listFactors();fs=(data&&data.totp)||[]}catch(e){}const on=fs.find(x=>x.status=='verified');
+  el.innerHTML=on?`<p class="small" style="margin:0">✅ <b>Aktiv.</b> Beim Anmelden als Admin brauchst du jedes Mal zusätzlich den Code aus deiner App.</p><button class="btn ghost sm" style="justify-self:start" data-a="mfaoff" data-f="${esc(on.id)}">Ausschalten</button>`
+   :`<p class="small mut" style="margin:0">Schützt dein Admin-Konto, auch wenn jemand dein Passwort kennt. Du brauchst eine Authenticator-App (z.B. Google Authenticator, Microsoft Authenticator oder die iPhone-Passwörter-App).</p><button class="btn red sm" style="justify-self:start" data-a="mfaon">Einrichten</button>`}
+async function mfaEnroll(){try{const {data:l}=await sb.auth.mfa.listFactors();for(const x of (l&&l.all)||[])if(x.status!='verified')await sb.auth.mfa.unenroll({factorId:x.id})}catch(e){}
+  const {data,error}=await sb.auth.mfa.enroll({factorType:'totp',friendlyName:'Grizzlys Live '+new Date().toLocaleDateString('de-CH')});if(error){toast('Ging nicht: '+error.message);return}
+  $('modal').hidden=false;$('modal').innerHTML=`<form class="card" id="mfn" style="display:grid;gap:10px;max-width:460px;justify-items:center;text-align:center"><h2 class="w" style="font-size:22px">🔐 Zwei-Faktor einrichten</h2>
+   <p class="small mut" style="margin:0">1. Öffne deine Authenticator-App und scanne diesen Code (am Handy: Schlüssel unten kopieren und in der App einfügen).</p>
+   <img src="${esc(data.totp.qr_code)}" alt="QR-Code" style="width:200px;height:200px;background:#fff;border-radius:12px;padding:8px"><code style="font-size:12px;word-break:break-all;background:#111;padding:8px;border-radius:8px">${esc(data.totp.secret)}</code>
+   <p class="small mut" style="margin:0">2. Gib den 6-stelligen Code aus der App ein:</p><input id="mfn2" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required placeholder="123456" style="font:800 24px Inter;letter-spacing:.3em;text-align:center;max-width:220px"><p id="mfne" class="small" style="color:#ff8a3d;margin:0" hidden></p>
+   <div class="row"><button type="button" class="btn ghost" data-a="modalx">Abbrechen</button><button class="btn red">Aktivieren</button></div></form>`;
+  $('mfn').onsubmit=async e=>{e.preventDefault();const {error:e2}=await sb.auth.mfa.challengeAndVerify({factorId:data.id,code:$('mfn2').value.trim()});
+    if(e2){const m=$('mfne');m.textContent='Der Code stimmt nicht. Prüfe die Uhrzeit am Handy und versuch es nochmals.';m.hidden=false;return}$('modal').hidden=true;toast('✅ Zwei-Faktor ist aktiv');mfaCard()}}
+
+/* ========== Chat-Nachricht melden ========== */
+async function reportMsg(id){const m=chat.find(x=>x.id==id);if(!m||!sb)return;confirmBox('Nachricht melden?',`«${m.t}» von ${m.nick} wird den Admins gemeldet. Sie entscheiden, ob sie gelöscht wird.`,async()=>{
+  const {error}=await sb.from('reports').insert({chat_id:+id,msg:String(m.t).slice(0,200),name:String(m.nick).slice(0,40)});toast(error?(/duplicate|unique/i.test(error.message)?'Du hast diese Nachricht schon gemeldet.':'Melden ging nicht.'):'🚩 Danke, die Admins schauen es an.')})}
+async function loadReports(){const el=$('reps');if(!el||!sb)return;const {data,error}=await sb.from('reports').select('*').order('created_at',{ascending:false}).limit(50);if(error){el.innerHTML='<span class="small mut">Für Meldungen zuerst Datenbank-Update 9 ausführen.</span>';return}
+  const g={};(data||[]).forEach(r=>{(g[r.chat_id]=g[r.chat_id]||{...r,n:0}).n++});const L=Object.values(g);
+  el.innerHTML=L.length?L.map(r=>`<div class="row" style="justify-content:space-between;border-top:1px solid #ffffff14;padding-top:8px;gap:8px;flex-wrap:wrap"><span><b>${esc(r.name)}:</b> ${esc(r.msg)} <span class="pill">${r.n}× gemeldet</span></span><span class="row"><button class="btn red sm" data-a="repdel" data-c="${r.chat_id}">Nachricht löschen</button><button class="btn ghost sm" data-a="repok" data-c="${r.chat_id}">Ignorieren</button></span></div>`).join(''):'<span class="small mut">Keine Meldungen. 👍</span>';
+  const b=$('repbadge');if(b)b.textContent=L.length?'🚩 '+L.length:''}
+
+/* ========== Alte Clips automatisch löschen (älter als 60 Tage) ========== */
+async function cleanupClips(force){if(!sb||!ctrl())return 0;try{const last=+localStorage.getItem('gl_clean')||0;if(!force&&Date.now()-last<20*3600e3)return 0;localStorage.setItem('gl_clean',String(Date.now()))}catch(e){}
+  const lim=Date.now()-60*86400e3,old=[];let off=0;for(let i=0;i<30;i++){const {data}=await sb.storage.from('clips').list('',{limit:100,offset:off,sortBy:{column:'created_at',order:'asc'}});if(!data||!data.length)break;for(const f of data)if(new Date(f.created_at).getTime()<lim)old.push(f.name);off+=data.length;if(data.length<100)break}
+  if(!old.length)return 0;for(let i=0;i<old.length;i+=100)await sb.storage.from('clips').remove(old.slice(i,i+100));
+  const gone=new Set(old);try{const {data:G}=await sb.from('games_played').select('key,events');for(const r of G||[]){let ch=false;const ev=(r.events||[]).map(e=>{if(Array.isArray(e.clip)&&e.clip.some(u=>gone.has(decodeURIComponent(String(u).split('/clips/')[1]||'').split('?')[0]))){ch=true;const {clip,...rest}=e;return rest}return e});if(ch)await sb.from('games_played').update({events:ev}).eq('key',r.key)}}catch(e){}
+  return old.length}
+
+/* ========== Live-Umfrage ========== */
+const POLLS={win:g=>({q:'Wer gewinnt?',o:[gName(g.h),'Unentschieden',gName(g.a)]}),next:g=>({q:'Wer schiesst das nächste Tor?',o:[gName(g.h),gName(g.a)]}),best:()=>({q:'Wie gefällt dir das Spiel?',o:['🔥 Mega','👍 Gut','😐 Geht so']})};
+let PVOTES={id:'',v:[]};
+async function loadPoll(id){if(!sb||!id)return;try{const {data}=await sb.from('poll_votes').select('user_id,opt').eq('poll_id',id);PVOTES={id,v:data||[]}}catch(e){}paintPoll()}
+function paintPoll(){const el=$('pollc');if(!el)return;const P=ST&&ST.poll;if(!P||!P.id){el.innerHTML='';el.hidden=true;return}el.hidden=false;if(PVOTES.id!==P.id){PVOTES={id:P.id,v:[]};loadPoll(P.id)}
+  const n=PVOTES.v.length,mine=PVOTES.v.find(v=>v.user_id==sbUid),cnt=i=>PVOTES.v.filter(v=>v.opt==i).length;
+  el.innerHTML=`<div class="card" style="display:grid;gap:8px;border:2px solid #ff6600"><div class="row" style="justify-content:space-between"><b>📊 ${esc(P.q)}</b><span class="small mut">${n} ${n==1?'Stimme':'Stimmen'}</span></div>
+   ${P.o.map((o,i)=>{const pc=n?Math.round(cnt(i)/n*100):0;return`<button class="pollb ${mine&&mine.opt==i?'on':''}" data-a="pvote" data-i="${i}"><span style="width:${mine?pc:0}%"></span><b>${esc(o)}</b>${mine?`<i>${pc} %</i>`:''}</button>`}).join('')}
+   <span class="small mut">${mine?'Du kannst deine Stimme ändern.':'Tippe, um abzustimmen – danach siehst du das Ergebnis.'}</span></div>`}
+
+/* ========== Saison-Rückblick ========== */
+function seasonR(){const y=new Date().getMonth()>=7?new Date().getFullYear():new Date().getFullYear()-1,from=new Date(y,7,1),V=S.tdm||[],ev=[];
+  for(const x of S.shared||[]){if(x.test||new Date(x.created_at)<from)continue;const all=[...(x.events||[])].sort((a,b)=>(+a.t||0)-(+b.t||0));let h=0,a=0;
+    for(const e of all){const b4=[h,a];if(e.k=='goal'){e.s=='a'?a++:h++}if(e.k=='goal'&&isG(e.s=='a'?x.away:x.home)&&Array.isArray(e.clip)&&e.clip.length)ev.push({...e,_b:b4,_a:[h,a],_g:{h:x.home,a:x.away},_d:new Date(x.created_at).toLocaleDateString('de-CH'),_v:V.filter(v=>v.game_key==x.key&&v.ev_t==+e.t).length,_ts:new Date(x.created_at).getTime()+(+e.t||0)*1000})}}
+  ev.sort((a,b)=>b._v-a._v||a._ts-b._ts);const best=ev.slice(0,15).sort((a,b)=>a._ts-b._ts);best.forEach((e,i)=>e.t=i*1000+(+e.t||0)%1000);
+  return{id:'season',key:'season',season:1,g:{h:'Grizzlys',a:'Saison '+y+'/'+String(y+1).slice(2),lg:'Saison-Rückblick'},h:best.length,a:0,date:'Saison '+y+'/'+String(y+1).slice(2),ev:best,count:ev.length}}
 /* ---------- Live-Wiederholung nach einem Tor ---------- */
 let LRP={tok:0};
 function liveReplayCheck(){if(!ST||ST.phase!='live'||!ST.rp||cam.stream)return;const rp=ST.rp;if(S.rpSeen===rp.id)return;S.rpSeen=rp.id;if(Math.abs(now()-(+rp.at||0))>60000)return;liveReplay(rp)}
@@ -1252,7 +1312,7 @@ function morphNode(a,b){
 }
 function morph(el,html){if(!el)return;if(el._mh===html)return;el._mh=html;if(!el.firstChild){el.innerHTML=html;return}const t=document.createElement('template');t.innerHTML=html;
   const ac=[...el.childNodes],bc=[...t.content.childNodes];for(let i=0;i<Math.max(ac.length,bc.length);i++){if(!ac[i])el.appendChild(bc[i]);else if(!bc[i])ac[i].remove();else morphNode(ac[i],bc[i])}}
-function paintWatch(){liveReplayCheck();dvrTick();
+function paintWatch(){liveReplayCheck();dvrTick();if(((ST&&ST.poll&&ST.poll.id)||'')!==(S.pollShown||'')){S.pollShown=(ST&&ST.poll&&ST.poll.id)||'';paintPoll()}
   const g=gameOf(S.gid),o=$('wov');if(!o||!g)return;
   if(ST&&ST.gid==g.id&&(ST.phase=='adIn'||ST.phase=='adOut')){const k=ST.phase+ST.adAt;if(o.dataset.adk!==k){o.innerHTML=(AD_V2_LIVE?adHTML2:adHTML)(g,ST.phase);o.dataset.adk=k;o._mh='';o._sc='';const w=$('wv');if(AD_V2_LIVE&&w&&!w.muted&&!cam.stream)sfxPlay(ST.phase,AD-adLeft())}adTick(o)}
   else{if(o.dataset.adk){delete o.dataset.adk;o.innerHTML='';o._mh='';sfxStop()}morph(o,overlay(g))}
@@ -1263,7 +1323,7 @@ function paintWatch(){liveReplayCheck();dvrTick();
 }
 function paintChat(){
   const c=$('chat');if(!c)return;
-  const list=chat.filter(m=>!m.g||m.g==S.gid);c.innerHTML=list.length?list.map(m=>`<li><span class="n" style="${m.me?'color:var(--red)':''}">${esc(names[m.u]||m.nick||'Fan')}${m.me?' (du)':''}</span><span>${esc(m.t)}</span>${ctrl()&&m.id!=null?`<button class="cdel" data-a="cdel" data-i="${esc(String(m.id))}" aria-label="Nachricht löschen">✕</button>`:''}</li>`).join(''):'<li class="mut">Noch keine Nachrichten. Schreib die erste!</li>';
+  const list=chat.filter(m=>!m.g||m.g==S.gid);c.innerHTML=list.length?list.map(m=>`<li><span class="n" style="${m.me?'color:var(--red)':''}">${esc(names[m.u]||m.nick||'Fan')}${m.me?' (du)':''}</span><span>${esc(m.t)}</span>${ctrl()&&m.id!=null?`<button class="cdel" data-a="cdel" data-i="${esc(String(m.id))}" aria-label="Nachricht löschen">✕</button>`:!m.me&&m.id!=null?`<button class="cdel" data-a="crep" data-i="${esc(String(m.id))}" aria-label="Nachricht melden" title="Melden">⚑</button>`:''}</li>`).join(''):'<li class="mut">Noch keine Nachrichten. Schreib die erste!</li>';
   c.scrollTop=c.scrollHeight;
 }
 const BAD=['arschloch','arsch','wichser','hurensohn','hure','fick','ficken','fotze','schlampe','missgeburt','spast','spasti','behindert','schwuchtel','nutte','penner','idiot','vollidiot','huso','opfer','bitch','fuck','shit','motherfucker','asshole','cunt','dick','nazi','sieg heil','heil hitler','scheiss','scheisse','scheiß','scheiße','dumme sau','sau','kanake','neger','nigger','tubel','gopferdammi','huere','fudi','sekel','schafseckel','sauhund'];
@@ -1348,6 +1408,7 @@ function renderSheet(){
    <button class="btn dark" data-a="len">Drittel: ${ST.len/60} Min.</button>`}
    <button class="btn dark" data-a="undo" ${!live?'disabled':''}>Letztes Tor zurück</button><button class="btn dark" data-a="fin" ${!live?'disabled':''}>Abpfiff (Interviews)</button>
    <button class="btn dark" data-a="mode">Modus: ${free?'nur Zeit':'2 Drittel'}</button><button class="btn dark" data-a="fast">Test-Tempo: ${ST.fast?'an':'aus'}</button>
+   <button class="btn dark" data-a="poll" data-t="win" ${!live?'disabled':''}>📊 Umfrage: Wer gewinnt?</button><button class="btn dark" data-a="poll" data-t="next" ${!live?'disabled':''}>📊 Umfrage: Nächstes Tor?</button><button class="btn dark" data-a="poll" data-t="best" ${!live?'disabled':''}>📊 Umfrage: Wie gefällt's?</button>${ST.poll&&ST.poll.id?'<button class="btn dark" data-a="poll" data-t="off">📊 Umfrage beenden</button>':''}
    <button class="btn dark" data-a="tripod">📐 Stativ-Modus: ${S.tripod?'an':'aus'}</button><button class="btn dark" data-a="dim">🌙 Bildschirm abdunkeln</button><button class="btn dark" data-a="mic" ${S.nocam?'disabled':''}>🎙 Hallenton: ${cam.stream&&cam.stream.getAudioTracks()[0]&&!cam.stream.getAudioTracks()[0].enabled?'aus':'an'}</button>
    <button class="btn dark" data-a="flip" ${rec||S.nocam?'disabled':''}>🔄 Kamera wechseln</button><button class="btn dark" data-a="close">Pult minimieren</button>
    ${iOwn()?'':'<button class="btn dark" data-a="takeover">Steuerung übernehmen</button>'}
@@ -1632,6 +1693,14 @@ function act(a,el){
    case'ust':{if(!ctrl()||!sb)return;const st=d.s,uid=d.u,u=(S.users||[]).find(x=>x.id==uid),go_=async()=>{const {error}=await sb.rpc('admin_set_status',{uid,st});if(error){toast('Ging nicht: '+error.message);return}if(u)u.status=st;toast(st=='ok'?'✅ Freigegeben':'⛔ Gesperrt');paintUsers()};
      if(st=='gesperrt')confirmBox('Konto sperren?',`${u?u.name+' ('+u.email+')':'Dieses Konto'} kann dann nichts mehr sehen. Du kannst es später wieder freigeben.`,go_);else go_();return}
    case'stcheck':{sb.rpc('my_status').then(r=>{if(r.data=='ok'){S.status='ok';sbJoin();toast('✅ Freigegeben – willkommen!')}else toast('Noch nicht freigegeben. Bitte etwas Geduld.');rerender()});return}
+   case'crep':reportMsg(+d.i);return;
+   case'repdel':{const id=+d.c;sb.from('chat').delete().eq('id',id).then(()=>sb.from('reports').delete().eq('chat_id',id)).then(()=>{const i=chat.findIndex(m=>m.id==id);if(i>=0){chat.splice(i,1);paintChat()}toast('Nachricht gelöscht.');loadReports()});return}
+   case'repok':sb.from('reports').delete().eq('chat_id',+d.c).then(()=>{toast('Meldung ignoriert.');loadReports()});return;
+   case'mfaon':mfaEnroll();return;
+   case'mfaoff':confirmBox('Zwei-Faktor ausschalten?','Dein Admin-Konto ist dann nur noch mit dem Passwort geschützt.',async()=>{const {error}=await sb.auth.mfa.unenroll({factorId:d.f});toast(error?'Ging nicht: '+error.message:'Zwei-Faktor ist aus.');mfaCard()});return;
+   case'poll':{if(!ctrl()||!ST)return;const g=gameOf(ST.gid);ST.poll=d.t=='off'?null:{id:'p'+now().toString(36),...POLLS[d.t](g)};broadcast();renderSheet();toast(ST.poll?'📊 Umfrage läuft bei allen Zuschauern':'Umfrage beendet');return}
+   case'pvote':{if(!sb||!ST||!ST.poll)return;const row={poll_id:ST.poll.id,opt:+d.i};PVOTES.v=PVOTES.v.filter(v=>v.user_id!=sbUid);PVOTES.v.push({user_id:sbUid,opt:+d.i});paintPoll();sb.from('poll_votes').upsert(row).then(({error})=>{if(error)toast('Abstimmen ging nicht.')});return}
+   case'season':S.rid='season';S.rtab='hl';S.sim=null;go('replay');return;
    case'dvr':dvrBack(+d.s||10);return;
    case'pushteams':pushTeamsModal();return;
    case'report':{if(S.reelR)gameReport(S.reelR);return}
@@ -1755,7 +1824,8 @@ function allReps(){const sh=sharedReplays(),keys=new Set(sh.filter(x=>x.src).map
 function rReplays(){
   const R=allReps();
   if(S.tdm===undefined){S.tdm=[];loadTdm().then(()=>view()=='replays'&&rReplays())}
-  $('app').innerHTML=`<h1 class="w">Highlights</h1>${tdmHTML()}<p class="mut" style="margin:10px 0 22px;max-width:60ch">Nach jedem Livestream schneidet die KI automatisch alle Tore und guten Chancen zusammen, dazu eine kurze Zusammenfassung und das ganze Spiel.</p>
+  const SR=seasonR();
+  $('app').innerHTML=`<h1 class="w">Highlights</h1>${SR.ev.length>=2?`<div class="hlhead row" style="justify-content:space-between;gap:14px;flex-wrap:wrap"><div><div class="small mut" style="letter-spacing:.14em;font-weight:800">🎞 SAISON-RÜCKBLICK</div><div class="w" style="font-size:clamp(20px,3.4vw,30px);margin-top:6px">Die ${SR.ev.length} besten Grizzlys-Tore der Saison</div><div class="small mut">${SR.count} Tore mit Video · sortiert nach Fan-Stimmen</div></div><button class="btn red" data-a="season">▶ Rückblick ansehen</button></div>`:''}${tdmHTML()}<p class="mut" style="margin:10px 0 22px;max-width:60ch">Nach jedem Livestream schneidet die KI automatisch alle Tore und guten Chancen zusammen, dazu eine kurze Zusammenfassung und das ganze Spiel.</p>
   ${R.length?`<div class="games">${R.map(r=>`<div class="scard"><div class="player" style="border-radius:14px;box-shadow:none"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice">${rinkSVG()}</svg><div class="ov"><div class="sb"><div>${esc(ab(r.g.h))}</div><div class="s">${r.h} : ${r.a}</div><div>${esc(ab(r.g.a))}</div></div></div></div>
    <div><h3>${esc(r.g.h)} – ${esc(r.g.a)}${r.test?' <span class="pill" style="background:#f0b43c;color:#111">TEST</span>':''}</h3><p class="small mut" style="margin:4px 0 0">${esc(r.date)} ·${r.src?' 🎥 Video ·':''} Highlights ${mmss(tot(clips(r,'hl')))} · Kurzfassung ${mmss(tot(clips(r,'sum')))}</p></div>
    <div class="row">${ctrl()?`<button class="btn ghost sm" data-a="rdel" data-r="${esc(r.id)}" aria-label="Löschen" title="Löschen">🗑</button>`:''}<button class="btn red sm" data-a="openrep" data-r="${esc(r.id)}" data-t="hl">Highlights</button><button class="btn sm" data-a="openrep" data-r="${esc(r.id)}" data-t="sum">Zusammenfassung</button><button class="btn ghost sm" data-a="openrep" data-r="${esc(r.id)}" data-t="full">Ganzes Spiel</button></div></div>`).join('')}</div>`
@@ -1764,14 +1834,14 @@ function rReplays(){
    ${ts.length?`<div><h2 class="w" style="margin-bottom:14px">Topskorer</h2><div style="display:grid;gap:12px">${ts.map(t=>`<div class="card"><h3>${esc(t.team)}</h3><div style="display:grid;gap:6px;margin-top:8px">${t.list.map(([n,c],i)=>`<div class="row" style="justify-content:space-between"><span>${i+1}. ${esc(n)}</span><b>${c} ${c==1?'Tor':'Tore'}</b></div>`).join('')}</div></div>`).join('')}</div></div>`:''}</section>`:''})()}`;
 }
 function rReplay(){
-  const r=allReps().find(x=>x.id==S.rid);if(!r){go('replays');return}
+  const r=S.rid=='season'?(S.seasonR=seasonR()):allReps().find(x=>x.id==S.rid);if(!r||(r.season&&!r.ev.length)){go('replays');return}
   const okClip=e=>Array.isArray(e.clip)&&e.clip.length&&e.clip.every(u=>/^https:\/\//.test(u));
   const CL=r.ev.filter(e=>S.rtab=='sum'?(e.k=='goal'||e.k=='chance'||(e.m&&okClip(e))):((e.k=='goal'||e.k=='chance')&&(okClip(e)||e.k=='goal'))).map(e=>okClip(e)?e:{...e,clip:[]});
   if(!CL.some(okClip))CL.length=0;
   if(!r.src&&CL.length&&S.rtab!='full'){
     CL.sort((x,y)=>(+x.t||0)-(+y.t||0));
     const all=[...r.ev].sort((x,y)=>(+x.t||0)-(+y.t||0));
-    CL.forEach(c=>{let h=0,a=0;for(const e of all){if(e===c||(e.t===c.t&&e.k===c.k&&e.x===c.x))break;if(e.k=='goal'){e.s=='a'?a++:h++}}c._b=[h,a];c._a=c.k=='goal'?(c.s=='a'?[h,a+1]:[h+1,a]):[h,a]});
+    if(!r.season)CL.forEach(c=>{let h=0,a=0;for(const e of all){if(e===c||(e.t===c.t&&e.k===c.k&&e.x===c.x))break;if(e.k=='goal'){e.s=='a'?a++:h++}}c._b=[h,a];c._a=c.k=='goal'?(c.s=='a'?[h,a+1]:[h+1,a]):[h,a]});
     const goals=CL.filter(c=>c.k=='goal').length,ch=CL.filter(c=>c.k=='chance').length;
     $('app').innerHTML=`<a href="#replays" class="btn ghost sm">← Alle Highlights</a>
     <div class="hlhead"><div><div class="small mut" style="letter-spacing:.14em;font-weight:800">${esc(r.date)} · ${r.test?'TESTSTREAM':'HIGHLIGHTS'}</div>
@@ -1817,19 +1887,19 @@ function clipSegs(c){
   if(c.k=='goal'){const g=segs.find(x=>x.at!=null&&x.at>=x.from&&x.at<=x.to+.5);if(g)segs.push({u:g.u,from:Math.max(0,g.at-3.2),to:g.at+1.2,at:null,rate:.7,replay:1})}
   return segs}
 function reelCard(html,ms){return new Promise(res=>{const o=$('cov');if(!o)return res();o.innerHTML=html;o.className='cov card-on';setTimeout(res,ms)})}
-function reelSB(sc,live){const r=S.reelR;return`<div class="sb rsb"><div>${isG(r.g.h)?BEAR(18):''}${esc(ab(r.g.h))}</div><div class="s">${sc[0]} : ${sc[1]}</div><div>${isG(r.g.a)?BEAR(18):''}${esc(ab(r.g.a))}</div>${live?`<div class="t">${esc(live)}</div>`:''}</div><div class="bug">${BEAR(26)}</div>`}
+function reelSB(sc,live){const r={g:RL.g||S.reelR.g};return`<div class="sb rsb"><div>${isG(r.g.h)?BEAR(18):''}${esc(ab(r.g.h))}</div><div class="s">${sc[0]} : ${sc[1]}</div><div>${isG(r.g.a)?BEAR(18):''}${esc(ab(r.g.a))}</div>${live?`<div class="t">${esc(live)}</div>`:''}</div><div class="bug">${BEAR(26)}</div>`}
 async function reelStart(i){
   const tok=++RL.tok,L=S.clipList||[],r=S.reelR,v=$('cvp');if(!v||!L.length)return;
   RL.paused=false;const pb=$('rpb');if(pb)pb.textContent='❚❚';if(!S.reelMuted)v.muted=false;{const mb=$('rmb');if(mb)mb.textContent=v.muted?'🔇':'🔊'}
   const alive=()=>tok===RL.tok&&$('cvp')===v;
   L.slice(0,3).forEach(c=>c.clip.forEach(u=>clipSrc(u)));
   if(!RM.on&&!$('cvp').muted)reelMusic(true);
-  if(i<0){if(!$('cvp').muted)reelHit();await reelCard(`<div class="rint"><div class="flash"></div>${BEAR(84)}<div class="k1">GRIZZLYS LIVE</div><div class="k2">HIGHLIGHTS</div><div class="k3">${esc(r.g.h)} <b>${r.h}:${r.a}</b> ${esc(r.g.a)}</div></div>`,3000);if(!alive())return;i=0}
+  if(i<0){if(!$('cvp').muted)reelHit();await reelCard(`<div class="rint"><div class="flash"></div>${BEAR(84)}<div class="k1">GRIZZLYS LIVE</div><div class="k2">${r.season?'SAISON-RÜCKBLICK':'HIGHLIGHTS'}</div><div class="k3">${r.season?'Die '+L.length+' besten Tore · '+esc(r.g.a.replace('Saison ','')):esc(r.g.h)+' <b>'+r.h+':'+r.a+'</b> '+esc(r.g.a)}</div></div>`,3000);if(!alive())return;i=0}
   for(;i<L.length;i++){
     const c=L[i];RL.i=i;document.querySelectorAll('[data-ci]').forEach(li=>li.classList.toggle('on',+li.dataset.ci==i));
     document.querySelectorAll('[data-a=clip]').forEach(b=>b.className='btn sm '+(+b.dataset.i==i?'red':'ghost'));
     const cnt=$('rcnt');if(cnt)cnt.textContent=(i+1)+'/'+L.length;
-    const goal=c.k=='goal',sc=c._b,sa=c._a,who=goal?(c.s=='a'?r.g.a:r.g.h):'';
+    RL.g=c._g||r.g;const goal=c.k=='goal',sc=c._b,sa=c._a,who=goal?(c.s=='a'?RL.g.a:RL.g.h):'';
     const ttl=c.m=='start'?'ANPFIFF':c.m=='end'?'ABKLATSCHEN':goal?'TOR':'CHANCE',sub=c.m=='end'?'Abpfiff · '+sa[0]+':'+sa[1]:c.m=='start'?esc(r.g.h)+' – '+esc(r.g.a):esc(c.c||'')+(goal?' · '+esc(who):'');
     await reelCard(`<div class="rtitle ${goal||c.m?'g':'c'}"><div class="n" style="${c.m?'font-size:clamp(36px,9vw,104px)':''}">${ttl}</div><div class="d">${sub}</div></div>`,1100);if(!alive())return;
     const segs=clipSegs(c);
@@ -1851,7 +1921,7 @@ async function reelStart(i){
   {const sc={};L.filter(c=>c.k=='goal'&&c.sc&&isG(c.s=='a'?r.g.a:r.g.h)).forEach(c=>sc[c.sc]=(sc[c.sc]||0)+1);const top=Object.entries(sc).sort((a,b)=>b[1]-a[1]).slice(0,3);
    if(top.length){reelHit();await reelCard(`<div class="rint"><div class="flash"></div><div class="k2">TORSCHÜTZEN</div><div style="display:grid;gap:10px;margin-top:16px">${top.map(([n,k],j)=>`<div class="tsrow" style="animation-delay:${.2+j*.25}s"><span>${['🥇','🥈','🥉'][j]}</span><b>${esc(n)}</b><i>${k} ${k==1?'Tor':'Tore'}</i></div>`).join('')}</div></div>`,3200);if(!alive())return}}
   reelMusic(false);
-  await reelCard(`<div class="rint end">${BEAR(64)}<div class="k2">FINAL</div><div class="k1" style="font-size:clamp(40px,9vw,96px)">${r.h} : ${r.a}</div><div class="k3">${esc(r.g.h)} – ${esc(r.g.a)}</div><button class="btn red" data-a="rreplay" style="margin-top:14px">↻ Nochmals ansehen</button></div>`,10);
+  await reelCard(`<div class="rint end">${BEAR(64)}<div class="k2">${r.season?'DAS WAR DIE SAISON':'FINAL'}</div><div class="k1" style="font-size:clamp(40px,9vw,96px)">${r.season?L.length+' TORE':r.h+' : '+r.a}</div><div class="k3">${r.season?'Weiter so, Grizzlys! 🐻':esc(r.g.h)+' – '+esc(r.g.a)}</div><button class="btn red" data-a="rreplay" style="margin-top:14px">↻ Nochmals ansehen</button></div>`,10);
 }
 function playClip(i){reelStart(i)}
 function playList(){
