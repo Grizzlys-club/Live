@@ -175,7 +175,7 @@ input,select{min-height:48px;padding:10px 14px;border-radius:12px;border:1.5px s
 .hlhead{margin:16px 0 18px;padding:22px;border-radius:22px;background:radial-gradient(120% 140% at 0% 0%,#ff660033,transparent 55%),linear-gradient(135deg,#232323,#171717);border:1px solid #ffffff12}
 .hlmatch{display:flex;align-items:center;gap:clamp(10px,3vw,26px);flex-wrap:wrap;margin:10px 0 14px;font-family:Bungee,Inter,sans-serif;font-size:clamp(17px,3.2vw,30px)}
 .hlmatch span{display:flex;align-items:center;gap:10px}.hlmatch b{font-size:clamp(34px,7vw,64px);color:#fff;line-height:1}.hlmatch b i{color:var(--red);font-style:normal;padding:0 4px}
-.reel{background:#000}.reel>video{object-fit:contain}
+.reel{background:#000}.reel>video{object-fit:contain;transition:opacity .12s linear}.reel>video.off{opacity:0}
 .cov{position:absolute;inset:0;pointer-events:none;z-index:3}.cov .btn{pointer-events:auto}
 .cov.card-on{background:radial-gradient(90% 90% at 50% 40%,#2a1608,#0b0b0b);display:grid;place-items:center}
 .rsb{animation:rIn .45s cubic-bezier(.2,.9,.2,1)}.rsb .t{font-size:11px}
@@ -305,7 +305,7 @@ input,select{min-height:48px;padding:10px 14px;border-radius:12px;border:1.5px s
 .poster .p4{font-weight:800;font-size:20px}.poster .p5{font-family:Bungee;color:#ff6600;font-size:22px}.poster .p6{display:grid;gap:4px;font-size:17px;background:#ffffff10;border-radius:14px;padding:14px 20px}.poster .p6 b{color:#ffb37a}.poster .p7{color:#aaa;font-size:14px}
 @media print{@page{size:A4;margin:10mm}body{background:#fff!important}header,nav,.noprint,#tabs{display:none!important}.poster{border:0;background:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact;max-width:none;min-height:270mm;align-content:center}}
 
-.reel video{transition:transform 1.3s cubic-bezier(.2,.8,.2,1)}.reel video.zin{transform:scale(1.22)}
+
 .reel.shake2{animation:shake2 .5s}@keyframes shake2{15%{transform:translate(-8px,4px)}30%{transform:translate(8px,-4px)}45%{transform:translate(-6px,3px)}60%{transform:translate(5px,-2px)}80%{transform:translate(-2px,1px)}}
 .tsrow{display:flex;align-items:center;gap:14px;background:#ffffff12;border-radius:14px;padding:10px 18px;font-size:clamp(16px,2.6vw,24px);animation:rUp1 .5s both}.tsrow b{font-family:Bungee}.tsrow i{font-style:normal;color:#ffb37a;margin-left:auto;font-weight:800}
 .reel .cov .rgoal .w1{text-shadow:0 0 30px #ff660099}
@@ -325,6 +325,7 @@ input,select{min-height:48px;padding:10px 14px;border-radius:12px;border:1.5px s
 .igbar{position:absolute;top:0;left:0;height:3px;background:linear-gradient(90deg,#feda75,#d62976,#962fbf);z-index:3;width:0}.igc.run .igbar{animation:igbar 5s linear infinite}
 @keyframes igbar{from{width:0}to{width:100%}}
 .ignav{position:absolute;top:0;bottom:0;width:22%;z-index:2;background:none;border:0;cursor:pointer}.ignav.p{left:0}.ignav.n{right:0}
+.fsx{display:none}.player.fsfake{position:fixed!important;inset:0;z-index:9000;border-radius:0;aspect-ratio:auto;width:100vw;height:100vh;height:100dvh;background:#000}.player.fsfake>video{object-fit:contain}.player.fsfake .fsx{display:grid;place-items:center;position:absolute;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:30;width:40px;height:40px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:18px}
 </style>
 </head>
 <body>
@@ -412,7 +413,7 @@ const dTime=d=>new Date(d).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-
  ['19:47','Grizzlys united','F.R.O.G.s Thun','Open Liga B']];
  K.forEach(([t,h,a,lg],i)=>GAMES.push({id:'k'+(i+1),d:'2026-12-05T'+t,h,a,lg:'Nachwuchs · '+lg,v:V,stream:1,mode:'free',kid:1}));
  GAMES.sort((x,y)=>new Date(x.d)-new Date(y.d));}
-const modeOf=g=>g.mode||(/Herren|U18/.test(g.h+g.a)?'halves':'free');
+const modeOf=g=>{if(g.mode)return g.mode;const t=g.h+' '+g.a+' '+(g.lg||'');return/U18|Herren|Damen/i.test(t)?'halves':(g.kid||/U9|U11|U13|U16/i.test(t))?'free':'halves'};
 const PER=['1. Drittel','2. Drittel','Verlängerung','Penaltyschiessen'],PSH=['1.','2.','OT','PEN'];
 const AD=20;
 
@@ -624,6 +625,7 @@ function afterLogin(){const a=S.after;S.after=null;go(a||'live')}
 function go(h){if(location.hash=='#'+h)rerender();else location.hash=h}
 const ICONS={teams:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9.5" r="2.4"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 20c0-2.4 1.3-4.4 4-4.4s3 1.6 3 4.4"/></svg>',mehr:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>',live:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="13" rx="3"/><path d="M10 9l5 2.5-5 2.5z" fill="currentColor"/></svg>',spielplan:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',replays:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/><path d="M11 9l4 3-4 3z" fill="currentColor"/></svg>'};
 function rerender(){
+  if(view()=='watch'&&$('pl')&&(document.fullscreenElement||document.webkitFullscreenElement||S.fsFake)&&!S.rrForce){S.rrPending=1;try{paintWatch()}catch(e){}return}S.rrPending=0;
   if(location.hash=='#werbung'){rAdPreview();return}
   if(S.name&&S.status&&S.status!='ok'&&location.hash!='#plakat'){rPending();return}
   if(location.hash=='#plakat'){rPoster();return}
@@ -1109,7 +1111,7 @@ function rWatch(){
   $('app').innerHTML=`<div class="row" style="justify-content:space-between;align-items:end"><div><div class="mtop">${live?'<span class="pill live">LIVE</span>':'<span class="pill">📺 Livestream</span>'}<span>${g.test?'Immer verfügbar':esc(dDay(g.d))+' · '+esc(dTime(g.d))}</span><span class="mut">${esc(g.lg||'')}</span></div>
    <h1 class="w" style="margin-top:10px;font-size:clamp(26px,4vw,44px)">${esc(g.h)} – ${esc(g.a)}</h1></div>
    ${ctrl()?liveBtn(g,'red'):''}</div>
-  <div class="wgrid"><div><div class="player" id="pl"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice">${rinkSVG()}</svg><video id="wv" playsinline muted autoplay hidden></video><div class="ov" id="wov"></div><div class="floats" id="fl"></div></div>
+  <div class="wgrid"><div><div class="player${S.fsFake?' fsfake':''}" id="pl"><button class="fsx" data-a="fs" aria-label="Vollbild beenden">✕</button><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice">${rinkSVG()}</svg><video id="wv" playsinline muted autoplay hidden></video><div class="ov" id="wov"></div><div class="floats" id="fl"></div></div>
     <div class="row" style="justify-content:space-between;margin-top:14px"><div class="react">${['🔥','👏','🐻','😱','🥅'].map(e=>`<button data-a="react" data-e="${e}" aria-label="Reaktion ${e}">${e}</button>`).join('')}</div><span id="conn" class="conn"></span></div>
     <div id="pollc" style="margin-top:12px" hidden></div><div class="row" id="dvrbar" style="margin-top:12px" hidden><span class="small mut">Verpasst?</span><button class="btn sm" data-a="dvr" data-s="10">⏪ 10 s</button><button class="btn sm" data-a="dvr" data-s="30">⏪ 30 s</button><button class="btn sm" data-a="dvr" data-s="60">⏪ 1 Min</button><button class="btn sm" data-a="dvr" data-s="180">⏪ 3 Min</button></div><div class="row" style="margin-top:12px"><button class="btn sm" data-a="share">↗ Teilen</button>${!g.test&&!live?'<button class="btn sm" data-a="ics">📅 In Kalender</button>':''}<button class="btn sm" data-a="sound" aria-pressed="${S.fx?'true':'false'}">${S.fx?'🔔 Tor-Alarm an':'🔕 Tor-Alarm aus'}</button><button class="btn sm" data-a="fs">⛶ Vollbild</button>${CFG.worker&&!cam.stream?'<button class="btn sm" data-a="mute">🔇 Ton aus</button>':''}${ctrl()&&live?'<button class="btn sm" data-a="pult">🎛 Spielstand-Pult</button>':''}</div></div>
    <div style="display:grid;gap:14px;align-content:start">
@@ -1117,13 +1119,14 @@ function rWatch(){
      <ul class="feed" id="tick" ${S.wtab=='tick'?'':'hidden'}></ul>
      <div ${S.wtab=='chat'?'':'hidden'}><ul class="feed chat" id="chat"></ul><form class="row" id="cf" style="margin-top:12px"><input id="ci" placeholder="Nachricht …" maxlength="200" style="flex:1" aria-label="Chat-Nachricht"><button class="btn red">Senden</button></form></div></div>
     <div id="gcards" style="display:grid;gap:14px"></div>
-    <div class="card small"><b>📍 ${esc(g.v||'–')}</b><div class="mut" style="margin-top:4px">${modeOf(g)=='free'?'Max. 30 Minuten, keine Drittel':'2 Drittel'}</div></div></div></div>
+    <div class="card small"><b>📍 ${esc(g.v||'–')}</b><div class="mut" style="margin-top:4px">${modeOf(g)=='free'?'Nur Spielzeit, keine Drittel':'2 Drittel mit Drittelpause'}</div></div></div></div>
   <p class="note">Spielstand, Uhr, Ticker, Torbanner, Chat und Zuschauerzahl laufen in Echtzeit auf allen Geräten, die diese Seite offen haben. ${CFG.worker?'Das Video kommt live direkt vom Handy des Admins.':'Das Live-Video wird aktiv, sobald der Video-Server eingerichtet ist.'}</p>`;
   $('cf').onsubmit=e=>{e.preventDefault();const t=$('ci').value.trim();if(!t)return;$('ci').value='';sendChat(t)};
   setTimeout(paintGameCards,0);syncPull();
   attach($('wv'));lastRev=-1;paintWatch();paintChat();paintConn();
 }
 let lastRev=-1;
+['fullscreenchange','webkitfullscreenchange'].forEach(n=>document.addEventListener(n,()=>{if(!(document.fullscreenElement||document.webkitFullscreenElement)&&S.rrPending)setTimeout(rerender,50)}));
 /* Ein Stück eines Clips abspielen: zuverlässig an die richtige Stelle springen (auch wenn derselbe Clip nochmals kommt) */
 function playSeg(v,src,sg,onTime,alive){return new Promise(res=>{let done=false,started=false;const fin=()=>{if(done)return;done=true;clearTimeout(to);v.ontimeupdate=v.onended=v.onerror=v.onloadedmetadata=v.onseeked=null;res()};
   const go=()=>{if(started)return;started=true;v.playbackRate=sg.rate||1;v.play().catch(()=>{v.muted=true;v.play().catch(fin)})};
@@ -1412,9 +1415,9 @@ async function saveFilm(L,r,kind,vertical){
    <div class="rprog" style="height:8px;width:100%"><i id="sfp"></i></div><canvas id="sfc" width="${W}" height="${H}" style="width:${vertical?'min(200px,46vw)':'min(420px,80vw)'};border-radius:12px;background:#000"></canvas><button class="btn ghost sm" id="sfx">Abbrechen</button></div>`;
   $('sfx').onclick=()=>{stop=true;$('modal').hidden=true};
   try{await document.fonts.load('60px Bungee')}catch(e){}wake(true);
-  const cv=$('sfc'),x=cv.getContext('2d'),v=document.createElement('video');v.playsInline=true;v.crossOrigin='anonymous';
+  RL.paused=false;const cv=$('sfc'),x=cv.getContext('2d'),E=[0,1].map(()=>{const e=document.createElement('video');e.playsInline=true;e.setAttribute('playsinline','');e.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';document.body.appendChild(e);return e});let v=E[0];
   const bear=new Image();bear.src='logo.png';await new Promise(res=>{bear.onload=bear.onerror=res});
-  let ac,dest;try{ac=new (window.AudioContext||window.webkitAudioContext)();dest=ac.createMediaStreamDestination();ac.createMediaElementSource(v).connect(dest)}catch(e){}
+  let ac,dest;try{ac=new (window.AudioContext||window.webkitAudioContext)();dest=ac.createMediaStreamDestination();E.forEach(e=>ac.createMediaElementSource(e).connect(dest))}catch(e){}
   const out=cv.captureStream(30);if(dest)dest.stream.getAudioTracks().forEach(t=>out.addTrack(t));
   const mime=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||'';
   const rec=new MediaRecorder(out,mime?{mimeType:mime,videoBitsPerSecond:vertical?5e6:6e6}:{}),parts=[];rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
@@ -1441,12 +1444,13 @@ async function saveFilm(L,r,kind,vertical){
   for(const c of items){if(stop)break;const goal=c.k=='goal',G=c._g||r.g,who=c.s=='a'?G.a:G.h;
     const ttl=c.m=='start'?'ANPFIFF':c.m=='end'?'ABKLATSCHEN':goal?'TOR':'CHANCE';
     await card([[ttl,vertical?110:130,goal||c.m?'#fff':'#f0b43c','b'],[(c.c||'')+(goal?' · '+who:''),26,'#ffd5b8']],1100);
+    try{await Promise.race([aiAnalyze(c),new Promise(z=>setTimeout(z,12000))])}catch(e){}
     const segs=clipSegs(c);if(!segs.length){await card([[goal?(isG(who)?'TOOOR!':'TOR'):'CHANCE',100,'#ff6600','b'],[(c.sc?c.sc+' · ':'')+who+' · '+c._a[0]+':'+c._a[1],30,'#fff']],2200);continue}
-    for(const sg of segs){if(stop)break;const src=await clipSrc(sg.u);try{ac&&ac.resume()}catch(e){}
-      st={mode:'video',c,sc:sg.replay?c._a:c._b,goal:false,tag:sg.replay?'ZEITLUPE':'',lines:[]};
-      await playSeg(v,src,sg,()=>{if(!c.m&&goal&&!sg.replay&&sg.at!=null&&v.currentTime>=sg.at){st.goal=true;st.sc=c._a}})}}
+    try{ac&&ac.resume()}catch(e){}let seen=false;
+    await runPieces(E,segs,{alive:()=>!stop,show:(e,sg)=>{v=e;st={mode:'video',c,sc:sg.replay||seen?c._a:c._b,goal:false,tag:sg.replay?(goal?'DER ABSCHLUSS · ZEITLUPE':'DIE CHANCE · ZEITLUPE'):'',lines:[]}},
+      tick:(e,sg,ct)=>{if(!c.m&&goal&&!sg.replay&&sg.at!=null&&ct>=sg.at&&ct<sg.at+3){st.goal=true;st.sc=c._a;seen=true}else if(st.goal&&!sg.replay&&ct>=sg.at+3)st.goal=false}})}
   if(!stop)await card([[r.season?'DAS WAR DIE SAISON':'FINAL',30,'#ff6600'],[r.season?items.length+' TORE':r.h+' : '+r.a,vertical?110:130,'#fff','b'],[r.season?'Weiter so, Grizzlys!':r.g.h+' – '+r.g.a,26,'#fff']],2600,1);
-  await new Promise(res=>{rec.onstop=res;rec.stop()});stop=true;wake(false);try{ac&&ac.close()}catch(e){}
+  await new Promise(res=>{rec.onstop=res;rec.stop()});stop=true;wake(false);E.forEach(e=>{e.pause();e.remove()});try{ac&&ac.close()}catch(e){}
   if(!$('sfc'))return;const type=(rec.mimeType||mime||'video/webm').split(';')[0],ext=/mp4/.test(type)?'mp4':'webm',name='grizzlys-'+(kind=='sum'?'zusammenfassung':r.season?'saison':'highlights')+'-'+(r.date||'').replace(/[^\d]/g,'')+'.'+ext;
   const file=new File([new Blob(parts,{type})],name,{type}),url=URL.createObjectURL(file),ios=/iphone|ipad/i.test(navigator.userAgent);
   $('modal').innerHTML=`<div class="card" style="text-align:center;display:grid;gap:12px;justify-items:center;max-width:480px"><h2 class="w" style="font-size:22px">Dein Video ist fertig 🎬</h2><video src="${url}" controls playsinline style="width:${vertical?'min(220px,55vw)':'min(420px,80vw)'};border-radius:12px;background:#000"></video>
@@ -1455,7 +1459,7 @@ async function saveFilm(L,r,kind,vertical){
   $('sfgo').onclick=async()=>{try{if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file],title:'Grizzlys '+title});else{const a=document.createElement('a');a.href=url;a.download=name;a.click()}}catch(e){}}}
 /* ---------- Live-Wiederholung nach einem Tor ---------- */
 let LRP={tok:0};
-function liveReplayCheck(){if(!ST||ST.phase!='live'||!ST.rp||cam.stream)return;const rp=ST.rp;if(S.rpSeen===rp.id)return;S.rpSeen=rp.id;if(Math.abs(now()-(+rp.at||0))>60000)return;liveReplay(rp)}
+function liveReplayCheck(){return;if(!ST||ST.phase!='live'||!ST.rp||cam.stream)return;const rp=ST.rp;if(S.rpSeen===rp.id)return;S.rpSeen=rp.id;if(Math.abs(now()-(+rp.at||0))>60000)return;liveReplay(rp)}
 async function liveReplay(rp){
   const pl=$('pl');if(!pl||!rp.clip||!rp.clip.length)return;const tok=++LRP.tok,live=$('wv');
   const segs=[];for(const u of rp.clip){const m=u.match(/-(\d+)-[a-z0-9]+\.(?:webm|mp4)$/i),t0=m?+m[1]:0,from=Math.max(0,rp.t-6-t0),to=rp.t+2-t0;if(to>0&&from<21)segs.push({u,from,to,at:rp.t-t0})}
@@ -1556,7 +1560,7 @@ function renderCamMsg(){
 function paintCam(){
   if($('cam').hidden||!ST)return;
   const g=gameOf(ST.gid),p=ST.phase;
-  const st=p=='setup'?'<span>Vorschau · noch nicht live</span>':p=='adIn'||p=='adOut'?`<span class="lv">Zuschauer sehen Werbung · ${Math.ceil(adLeft())}</span>`:p=='live'?`<span class="lv">● LIVE ${mmss(sSec())}</span>${room||sb?`<span>👁 ${S.peers||1}</span>`:''}`:'<span>Beendet</span>';
+  const st=p=='setup'?'<span>Vorschau · noch nicht live</span>':p=='adIn'||p=='adOut'?`<span class="lv">Zuschauer sehen Werbung · ${Math.ceil(adLeft())}</span>`:p=='live'?`<span class="lv">● LIVE ${mmss(sSec())}</span>${ST.endAt?`<span style="background:#ff6600">🤝 noch ${Math.max(0,Math.ceil((ST.endAt-now())/1000))} s, dann Werbung</span>`:''}${room||sb?`<span>👁 ${S.peers||1}</span>`:''}`:'<span>Beendet</span>';
   const tb=g&&g.test?'<span style="background:#f0b43c;color:#111">TEST</span>':'';
   morph($('camOv'),(p=='live'?sbHTML(g):`<div class="sb"><div>${esc(ab(g.h))}</div><div class="s">${ST.h} : ${ST.a}</div><div>${esc(ab(g.a))}</div></div>`)+`<div class="camtop">${tb}${st}${p!='ended'?'<button class="btn sm" style="background:#000b" data-a="sheet" aria-label="Mehr">⋯</button>':''}</div>`);
 }
@@ -1572,7 +1576,8 @@ function renderCamBar(){
       ${free?'':`<button class="btn dark" data-a="next" ${ST.per!=0?'disabled':''}>2. Drittel ▸</button>`}
       ${playersOf(teamOf(g)).length?`<label class="nr" style="padding-right:4px">⚽<select id="sc" aria-label="Torschütze Grizzlys" style="border:0;background:transparent;min-height:54px;padding:0 4px;font-weight:700"><option value="">Torschütze …</option>${playersOf(teamOf(g)).map(x=>`<option ${S.sc==pLabel(x)?'selected':''}>${esc(pLabel(x))}</option>`).join('')}</select></label>`:`<label class="nr">Nr.<input id="nr" inputmode="numeric" maxlength="3" value="${esc(S.nr)}" placeholder="–" aria-label="Rückennummer Torschütze"></label>`}</div>
      <div class="cb"><button class="btn red" data-a="goal" data-s="h">⚽ TOR ${H}</button><button class="btn red" data-a="goal" data-s="a">⚽ TOR ${A}</button>
-      <button class="btn" data-a="pen" data-s="h">2' ${H}</button><button class="btn" data-a="pen" data-s="a">2' ${A}</button><button class="btn" data-a="chance">⭐ Chance</button></div>`;
+      <button class="btn" data-a="pen" data-s="h">2' ${H}</button><button class="btn" data-a="pen" data-s="a">2' ${A}</button><button class="btn" data-a="chance">⭐ Chance</button></div>
+     <div class="cb">${ST.endAt?`<button class="btn dark" disabled style="grid-column:1/-1">🤝 Abklatschen wird gefilmt – danach Werbung und Ende</button>`:`<button class="btn white" data-a="fin" style="grid-column:1/-1">🏁 Abpfiff (noch 20 s filmen, dann Werbung und Ende)</button>`}</div>`;
   } else h=`<div class="cb"><button class="btn red" data-a="close">Schliessen</button></div>`;
   $('camBar').innerHTML=h;
   const nr=$('nr');if(nr)nr.oninput=()=>S.nr=nr.value.replace(/\D/g,'');
@@ -1585,13 +1590,13 @@ function renderSheet(){
    ${free?'':`<button class="btn dark" data-a="ot" ${!live?'disabled':''}>Verlängerung</button><button class="btn dark" data-a="ps" ${!live?'disabled':''}>Penaltyschiessen</button>
    <button class="btn dark" data-a="psg" data-s="h" ${ST.per!=3?'disabled':''}>Penalty ✓ ${H}</button><button class="btn dark" data-a="psg" data-s="a" ${ST.per!=3?'disabled':''}>Penalty ✓ ${A}</button>
    <button class="btn dark" data-a="len">Drittel: ${ST.len/60} Min.</button>`}
-   <button class="btn dark" data-a="undo" ${!live?'disabled':''}>Letztes Tor zurück</button><button class="btn dark" data-a="fin" ${!live?'disabled':''}>Abpfiff (Interviews)</button>
+   <button class="btn dark" data-a="undo" ${!live?'disabled':''}>Letztes Tor zurück</button><button class="btn dark" data-a="fin" ${!live||ST.endAt?'disabled':''}>🏁 Abpfiff</button>
    <button class="btn dark" data-a="mode">Modus: ${free?'nur Zeit':'2 Drittel'}</button><button class="btn dark" data-a="fast">Test-Tempo: ${ST.fast?'an':'aus'}</button>
    <button class="btn dark" data-a="poll" data-t="win" ${!live?'disabled':''}>📊 Umfrage: Wer gewinnt?</button><button class="btn dark" data-a="poll" data-t="next" ${!live?'disabled':''}>📊 Umfrage: Nächstes Tor?</button><button class="btn dark" data-a="poll" data-t="best" ${!live?'disabled':''}>📊 Umfrage: Wie gefällt's?</button>${ST.poll&&ST.poll.id?'<button class="btn dark" data-a="poll" data-t="off">📊 Umfrage beenden</button>':''}
    <button class="btn dark" data-a="tripod">📐 Stativ-Modus: ${S.tripod?'an':'aus'}</button><button class="btn dark" data-a="dim">🌙 Bildschirm abdunkeln</button><button class="btn dark" data-a="mic" ${S.nocam?'disabled':''}>🎙 Hallenton: ${cam.stream&&cam.stream.getAudioTracks()[0]&&!cam.stream.getAudioTracks()[0].enabled?'aus':'an'}</button>
    <button class="btn dark" data-a="flip" ${rec||S.nocam?'disabled':''}>🔄 Kamera wechseln</button><button class="btn dark" data-a="close">Pult minimieren</button>
    ${iOwn()?'':'<button class="btn dark" data-a="takeover">Steuerung übernehmen</button>'}
-   <button class="btn red" data-a="stop" ${!live?'disabled':''} style="grid-column:1/-1">■ Livestream beenden</button></div>`;
+   <button class="btn red" data-a="stop" ${!live||ST.endAt?'disabled':''} style="grid-column:1/-1">■ Livestream beenden (20 s, Werbung, Ende)</button></div>`;
 }
 function customForm(kid,ph,pa){
   $('modal').hidden=false;
@@ -1651,9 +1656,9 @@ async function lkPublish(){
 }
 async function lkPull(v){
   const L=await loadLK(),tk=await cfApi('/lk/token','POST',{publish:false});
-  const room=new L.Room({adaptiveStream:{pixelDensity:'screen',pauseVideoInBackground:true},dynacast:true});remote.room=room;const ms=new MediaStream();remote.ms=ms;
+  const room=new L.Room({adaptiveStream:false,dynacast:true});remote.room=room;const ms=new MediaStream();remote.ms=ms;
   room.on(L.RoomEvent.TrackSubscribed,(track,pubn)=>{const w=$('wv');
-    if(track.kind=='video'&&w){remote.vt=track;track.attach(w);remote.ms=w.srcObject||ms;try{const r=track.receiver;if(r){if('jitterBufferTarget' in r)r.jitterBufferTarget=700;else if('playoutDelayHint' in r)r.playoutDelayHint=.7}}catch(e){}}
+    if(track.kind=='video'&&w){try{pubn.setVideoQuality&&pubn.setVideoQuality(L.VideoQuality.HIGH)}catch(e){}remote.vt=track;track.attach(w);remote.ms=w.srcObject||ms;try{const r=track.receiver;if(r){if('jitterBufferTarget' in r)r.jitterBufferTarget=700;else if('playoutDelayHint' in r)r.playoutDelayHint=.7}}catch(e){}}
     else{ms.addTrack(track.mediaStreamTrack);if(w&&w.srcObject&&w.srcObject!==ms){try{w.srcObject.addTrack(track.mediaStreamTrack)}catch(e){}}else if(w){w.srcObject=ms}}
     if(w)attach(w)});
   room.on(L.RoomEvent.TrackUnsubscribed,track=>{try{ms.removeTrack(track.mediaStreamTrack)}catch(e){}});
@@ -1712,7 +1717,7 @@ function segStart(){
     if(!cam.stream||!ST||ST.phase!='live'){seg.rec=null;return}
     let r;try{r=new MediaRecorder(cam.stream,{videoBitsPerSecond:2500000,audioBitsPerSecond:96000})}catch(e){try{r=new MediaRecorder(cam.stream)}catch(x){return}}
     const parts=[],t0=sSec();r.ondataavailable=e=>e.data.size&&parts.push(e.data);
-    r.onstop=()=>{seg.list.push({t0,t1:sSec(),blob:new Blob(parts,{type:r.mimeType||'video/webm'})});if(seg.list.length>3)seg.list.shift();segFlush()};
+    r.onstop=()=>{seg.list.push({t0,t1:sSec(),blob:new Blob(parts,{type:r.mimeType||'video/webm'})});if(seg.list.length>5)seg.list.shift();segFlush()};
     seg.rec=r;r.start();seg.timer=setTimeout(()=>{try{r.state!='inactive'&&r.stop()}catch(e){}next()},20000);
   };seg.next=next;next();
 }
@@ -1723,12 +1728,12 @@ async function segFlush(){
   const done=[];
   for(const w of seg.want){
     const last=seg.list[seg.list.length-1];if(!last||(last.t1<w.until&&seg.rec))continue;
-    const parts=seg.list.filter(x=>x.t1>=w.t-(w.ev.m=='end'?1:12)&&x.t0<=w.until).slice(w.ev.m=='end'?-3:-2);if(!parts.length){done.push(w);continue}
+    const parts=seg.list.filter(x=>x.t1>=w.t-(w.ev.m=='end'?1:12)&&x.t0<=w.until).slice(-3);if(!parts.length){done.push(w);continue}
     const urls=[];
-    for(const x of parts){const name=(ST&&ST.key||'clip').replace(/[^a-z0-9-]/gi,'').toLowerCase().slice(0,40)+'-'+Math.round(x.t0)+'-'+now().toString(36)+(/mp4/.test(x.blob.type)?'.mp4':'.webm');
-      const {error}=await sb.storage.from('clips').upload(name,x.blob,{contentType:/mp4/.test(x.blob.type)?'video/mp4':'video/webm',upsert:true});if(!error)urls.push(sb.storage.from('clips').getPublicUrl(name).data.publicUrl)}
+    for(const x of parts){if(x.url){urls.push(x.url);continue}const name=(ST&&ST.key||'clip').replace(/[^a-z0-9-]/gi,'').toLowerCase().slice(0,40)+'-'+Math.round(x.t0)+'-'+now().toString(36)+(/mp4/.test(x.blob.type)?'.mp4':'.webm');
+      const {error}=await sb.storage.from('clips').upload(name,x.blob,{contentType:/mp4/.test(x.blob.type)?'video/mp4':'video/webm',upsert:true});if(!error){x.url=sb.storage.from('clips').getPublicUrl(name).data.publicUrl;urls.push(x.url)}}
     if(urls.length){w.ev.clip=urls;saveGame(false);
-      if(w.ev.k=='goal'&&ST&&ST.phase=='live'){ST.rp={id:'rp'+now().toString(36),t:w.t,clip:urls,x:w.ev.x,s:w.ev.s,c:w.ev.c,at:now()};broadcast()}}
+      if(false){ST.rp={id:'rp'+now().toString(36),t:w.t,clip:urls,x:w.ev.x,s:w.ev.s,c:w.ev.c,at:now()};broadcast()}}
     done.push(w);
   }
   seg.want=seg.want.filter(w=>!done.includes(w));
@@ -1868,14 +1873,14 @@ function act(a,el){
      if(navigator.share)navigator.share({title,url}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(url).then(()=>toast('Link kopiert')).catch(()=>toast(url));else toast(url);return}
    case'ics':{const g=gameOf(S.gid);if(g)icsFor(g);return}
    case'sound':S.fx=!S.fx;try{localStorage.setItem('gl_fx',S.fx?'1':'0')}catch(e){}unlockAudio();rWatch();return;
-   case'fs':{const pl=$('pl'),v=$('wv');try{if(document.fullscreenElement)document.exitFullscreen();else if(pl.requestFullscreen)pl.requestFullscreen();else if(v&&v.webkitEnterFullscreen&&!v.hidden)v.webkitEnterFullscreen();else toast('Vollbild geht hier nicht. Dreh das Handy quer.')}catch(e){}return}
+   case'fs':{const pl=$('pl');try{if(document.fullscreenElement||document.webkitFullscreenElement){(document.exitFullscreen||document.webkitExitFullscreen).call(document)}else if(S.fsFake){S.fsFake=false;pl&&pl.classList.remove('fsfake');document.body.style.overflow='';if(S.rrPending)rerender()}else if(pl&&(pl.requestFullscreen||pl.webkitRequestFullscreen)){(pl.requestFullscreen||pl.webkitRequestFullscreen).call(pl)}else if(pl){S.fsFake=true;pl.classList.add('fsfake');document.body.style.overflow='hidden';try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}}catch(e){}return}
    case'golive':{const g=gameOf(d.g);if(g&&!isLive(g)&&now()<startAt(g)){toast('Der Stream lässt sich erst ab '+fmtStart(g)+' starten (5 Minuten vor Anpfiff).');return}openCam(d.g);return}
    case'custom':customForm(d.kid,d.h,d.aw);return;
    case'ust':{if(!ctrl()||!sb)return;const st=d.s,uid=d.u,u=(S.users||[]).find(x=>x.id==uid),go_=async()=>{const {error}=await sb.rpc('admin_set_status',{uid,st});if(error){toast('Ging nicht: '+error.message);return}if(u)u.status=st;toast(st=='ok'?'✅ Freigegeben':'⛔ Gesperrt');paintUsers()};
      if(st=='gesperrt')confirmBox('Konto sperren?',`${u?u.name+' ('+u.email+')':'Dieses Konto'} kann dann nichts mehr sehen. Du kannst es später wieder freigeben.`,go_);else go_();return}
    case'stcheck':{sb.rpc('my_status').then(r=>{if(r.data=='ok'){S.status='ok';sbJoin();toast('✅ Freigegeben – willkommen!')}else toast('Noch nicht freigegeben. Bitte etwas Geduld.');rerender()});return}
    case'igm':{igGo(+d.o);return}
-   case'savefilm':{if(!S.reelR||!S.clipList)return;RL.tok++;const v=$('cvp');if(v)v.pause();reelMusic(false);saveFilm(S.clipList,S.reelR,S.rtab,d.o=='v');return}
+   case'savefilm':{if(!S.reelR||!S.clipList)return;RL.tok++;[$('cvp'),$('cvp2')].forEach(v=>v&&v.pause());reelMusic(false);saveFilm(S.clipList,S.reelR,S.rtab,d.o=='v');return}
    case'form':formModal(d.f);return;
    case'anmk':S.anmK=d.t;paintAnm();return;
    case'anmcsv':anmCSV();return;
@@ -1893,7 +1898,7 @@ function act(a,el){
    case'dvr':dvrBack(+d.s||10);return;
    case'pushteams':pushTeamsModal();return;
    case'report':{if(S.reelR)gameReport(S.reelR);return}
-   case'gshare':{const c=(S.clipList||[])[+d.i];if(c&&S.reelR){LRP.tok++;RL.tok++;const v=$('cvp');if(v)v.pause();shareGoalVideo(c,S.reelR)}return}
+   case'gshare':{const c=(S.clipList||[])[+d.i];if(c&&S.reelR){LRP.tok++;RL.tok++;[$('cvp'),$('cvp2')].forEach(v=>v&&v.pause());shareGoalVideo(c,S.reelR)}return}
    case'tdmvote':{if(!sb||!sbUid)return;const row={month:monthNow(),game_key:d.k,ev_t:+d.t};sb.from('goal_votes').upsert(row).then(({error})=>{if(error){toast('Abstimmen ging nicht: '+error.message);return}S.tdm=(S.tdm||[]).filter(v=>v.user_id!=sbUid);S.tdm.push({...row,user_id:sbUid});toast('Danke für deine Stimme! 👍');rReplays()});return}
    case'tdmplay':{const r=allReps().find(x=>x.key==d.k);if(!r){toast('Spiel nicht gefunden.');return}S.rid=r.id;S.rtab='hl';S.sim=null;S.tdmT=+d.t;go('replay');return}
    case'cdel':{if(!ctrl()||!sb)return;const id=+d.i;sb.from('chat').delete().eq('id',id).then(({error})=>{if(error)toast('Löschen ging nicht: '+error.message);else{const i=chat.findIndex(m=>m.id==id);if(i>=0)chat.splice(i,1);paintChat()}});return}
@@ -1925,8 +1930,8 @@ function act(a,el){
    case'openrep':S.rid=d.r;S.rtab=d.t||'hl';S.sim=null;go('replay');return;
    case'rtab':S.rtab=d.t;S.sim=null;rReplay();return;
    case'play':playList();return;
-   case'rplay':{const v=$('cvp');if(!v)break;if(v.paused){v.play().catch(()=>{});el.textContent='❚❚'}else{v.pause();el.textContent='▶'}return}
-   case'rmute':{const v=$('cvp');if(!v)break;v.muted=!v.muted;el.textContent=v.muted?'🔇':'🔊';S.reelMuted=v.muted;reelMusic(!v.muted);return}
+   case'rplay':{const v=RL.el||$('cvp');if(!v)break;if(RL.paused){RL.paused=false;v.play().catch(()=>{});el.textContent='❚❚'}else{RL.paused=true;v.pause();el.textContent='▶'}return}
+   case'rmute':{const v=$('cvp');if(!v)break;const m=!v.muted;[v,$('cvp2')].forEach(x=>x&&(x.muted=m));el.textContent=m?'🔇':'🔊';S.reelMuted=m;reelMusic(!m);return}
    case'rfs':{const p=$('reel');if(!p)break;(document.fullscreenElement?document.exitFullscreen():(p.requestFullscreen?p.requestFullscreen():($('cvp').webkitEnterFullscreen&&$('cvp').webkitEnterFullscreen()))).catch?.(()=>{});return}
    case'rreplay':reelStart(-1);return;
    case'clip':playClip(+d.i);return;
@@ -1954,14 +1959,14 @@ function act(a,el){
   if(!iOwn()){toast('Ein anderer Admin steuert gerade. Tippe auf «Steuerung übernehmen».');return}
   switch(a){
    case'start':ST.ad=AD;ST.adAt=now();ST.adI=Math.floor(Math.random()*1000);setPhase('adIn');return;
-   case'stop':setRun(false);$('sheet').hidden=true;ST.ss=sSec();ST.ad=AD;ST.adAt=now();ST.adI++;sampleStats(true);setPhase('adOut');return;
+   case'stop':$('sheet').hidden=true;if(ST.phase=='live'&&!ST.endAt){act('fin',{dataset:{}})}return;
    case'go':{const first=!ST.el&&!ST.ev.some(e=>e.m=='start');setRun(true);addEv('info',ST.el?'Zeit läuft wieder':'Anpfiff'+(ST.mode=='free'?'':' – '+PER[ST.per]));if(first){ST.ev[0].m='start';segMark(ST.ev[0])}break}
    case'pause':setRun(false);addEv('info','Zeit gestoppt bei '+mmss(clock()));break;
    case'next':setRun(false);addEv('info','1. Drittel beendet');ST.per=1;ST.el=0;break;
    case'ot':setRun(false);ST.per=2;ST.el=0;addEv('info','Verlängerung');break;
    case'ps':setRun(false);ST.per=3;addEv('info','Penaltyschiessen');break;
    case'psg':addEv('chance','Penalty verwandelt – '+nm(d.s),d.s);break;
-   case'fin':setRun(false);addEv('info','Abpfiff '+ST.h+':'+ST.a+' · Interviews folgen');ST.ev[0].m='end';segMark(ST.ev[0]);ST.endAt=now()+20000;toast('Abpfiff! Noch 20 Sekunden draufhalten (Abklatschen) – danach kommt automatisch die Werbung und der Stream endet.');break;
+   case'fin':if(ST.endAt||ST.phase!='live')return;setRun(false);addEv('info','Abpfiff '+ST.h+':'+ST.a+' · Interviews folgen');ST.ev[0].m='end';segMark(ST.ev[0]);ST.endAt=now()+20000;renderCamBar();toast('Abpfiff! Noch 20 Sekunden draufhalten (Abklatschen) – danach kommt automatisch die Werbung und der Stream endet.');break;
    case'goal':{d.s=='h'?ST.h++:ST.a++;const gs=isG(nm(d.s)),sc=gs&&S.sc?S.sc:'',n=gs?(sc?' – '+sc:S.nr?' – Nr. '+S.nr:''):'';addEv('goal','Tor '+nm(d.s)+n,d.s);segMark(ST.ev[0]);S.nr='';S.sc='';if(gs&&!n)quickScorer(ST.ev[0],nm(d.s));pushAll((isG(nm(d.s))?'⚽ TOR Grizzlys! ':'Tor '+nm(d.s)+' ')+ST.h+':'+ST.a,gName(g.h)+' – '+gName(g.a)+(n?' ·'+n.slice(2):''),'goal');if(sc)ST.ev[0].sc=sc;else if(gs&&S.nr)ST.ev[0].sc='#'+S.nr;ST.ban={t:'TOR '+ab(nm(d.s))+'!',s:(n?n.slice(3)+' · ':'')+ST.h+':'+ST.a,until:sSec()+5};S.nr='';S.sc='';break}
    case'tripod':S.tripod=!S.tripod;try{localStorage.setItem('gl_tripod',S.tripod?'1':'')}catch(e){}camExtras(true);renderSheet();return;
    case'dim':{$('sheet').hidden=true;const o=document.createElement('div');o.className='dimov';o.innerHTML='<div><div style="font-size:30px">🌙</div><b>Bildschirm abgedunkelt</b><br><span class="small">Der Stream läuft weiter. Tippen zum Aufwecken.</span></div>';o.onclick=()=>o.remove();$('cam').appendChild(o);return}
@@ -1986,7 +1991,7 @@ setInterval(()=>{
     try{sampleStats(false)}catch(e){console.warn(e)}
     if(ST.phase=='live'&&ST.endAt&&now()>=ST.endAt){delete ST.endAt;segStop();setRun(false);ST.ss=sSec();ST.ad=AD;ST.adAt=now();ST.adI=(ST.adI||0)+1;try{sampleStats(true)}catch(e){}setPhase('adOut');toast('Outro-Werbung läuft – danach endet der Stream automatisch.')}
     if((ST.phase=='adIn'||ST.phase=='adOut')&&adLeft()<=0){if(ST.phase=='adIn'){ST.ss=0;ST.ssAt=now();setPhase('live');{const g=gameOf(ST.gid);if(g)pushAll('🔴 Jetzt live','Grizzlys Live: '+gName(g.h)+' – '+gName(g.a),'live')}if(!S.nocam){segStart()}saveGame(false)}else{setPhase('ended');if(S.nocam)finishCut();else stopRec()}}
-    if(ST.phase=='live'&&ST.run&&ST.per<3){const free=ST.mode=='free',max=free?1800:ST.per==2?ST.len/4:ST.len;if(clock()>=max){setRun(false);ST.el=max;
+    if(ST.phase=='live'&&ST.run&&ST.per<3&&ST.mode!='free'){const free=false,max=free?1800:ST.per==2?ST.len/4:ST.len;if(clock()>=max){setRun(false);ST.el=max;
       if(!free&&ST.per==0){addEv('info','1. Drittel beendet – Drittelpause');ST.per=1;ST.el=0;ST.brk=now();toast('1. Drittel vorbei. Drittelpause – drück «Zeit weiter», wenn das 2. Drittel beginnt.')}
       else if(free||ST.per==1){addEv('info',free?'Spielzeit abgelaufen (30 Min.)':'2. Drittel – Zeit abgelaufen');act('fin',{dataset:{}})}
       else addEv('info',PER[ST.per]+' – Zeit abgelaufen');
@@ -2039,7 +2044,7 @@ function rReplay(){
      <div class="hlmatch"><span>${isG(r.g.h)?BEAR(34):''}${esc(r.g.h)}</span><b>${r.h}<i>:</i>${r.a}</b><span>${esc(r.g.a)}${isG(r.g.a)?BEAR(34):''}</span></div>
      <div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill">⚽ ${goals} ${goals==1?'Tor':'Tore'}</span>${ch?`<span class="pill">⭐ ${ch} ${ch==1?'Chance':'Chancen'}</span>`:''}<span class="pill">🎬 ${CL.length} Clips</span><button class="btn sm" data-a="report">📝 Spielbericht</button><button class="btn sm red" data-a="savefilm" data-o="h">📲 In Fotos sichern</button><button class="btn sm" data-a="savefilm" data-o="v" title="Hochformat für Instagram/WhatsApp-Status">📱 Hochformat</button></div></div></div>
     <div class="seg">${[['hl','🎬 Highlight-Film'],['sum','📼 Zusammenfassung']].map(([k,n])=>`<button data-a="rtab" data-t="${k}" class="${S.rtab==k?'on':''}">${n}</button>`).join('')}</div>
-    <div class="wgrid"><div><div class="player reel" id="reel"><video id="cvp" playsinline muted preload="auto"></video><div id="cov" class="cov"></div>
+    <div class="wgrid"><div><div class="player reel" id="reel"><video id="cvp" playsinline muted preload="auto"></video><video id="cvp2" class="off" playsinline muted preload="auto"></video><div id="cov" class="cov"></div>
       <div class="rbar"><button class="rb" data-a="rplay" id="rpb" aria-label="Pause">❚❚</button><button class="rb" data-a="rmute" id="rmb" aria-label="Ton">🔇</button><div class="rprog"><i id="rpg"></i></div><span id="rcnt" class="small">1/${CL.length}</span><button class="rb" data-a="rfs" aria-label="Vollbild">⛶</button></div></div></div>
      <div class="card"><h3>Clips · ${CL.length}</h3><ul class="feed">${CL.map((c,i)=>`<li data-ci="${i}"><button class="btn sm ghost" data-a="clip" data-i="${i}">▶</button>${c.k=='goal'&&c.clip&&c.clip.length?`<button class="btn sm ghost" data-a="gshare" data-i="${i}" title="Als Video teilen" aria-label="Als Video teilen">📲</button>`:''}<span>${c.m=='start'?'🟢 ':c.m=='end'?'🤝 ':c.k=='goal'?'⚽ ':'⭐ '}${esc(c.m=='end'?'Abklatschen':c.m=='start'?'Anpfiff':c.x)}${c.clip&&c.clip.length?'':' <span class="mut small">(ohne Video)</span>'}<br><span class="small mut">${esc(c.c||'')} · ${c._a[0]}:${c._a[1]}</span></span></li>`).join('')}</ul></div></div>`;
     S.clipList=CL;S.reelR=r;{const ti=S.tdmT!=null?CL.findIndex(c=>+c.t===S.tdmT):-1;S.tdmT=null;reelStart(ti>=0?ti:-1)}return;
@@ -2069,22 +2074,75 @@ let RL={tok:0};
 async function clipSrc(u){S.clipBlobs=S.clipBlobs||{};if(S.clipBlobs[u])return S.clipBlobs[u];
   try{let src=u;const m=String(u).match(/\/storage\/v1\/object\/(?:public|sign)\/clips\/([^?]+)/);if(m&&sb){const {data}=await sb.storage.from('clips').createSignedUrl(decodeURIComponent(m[1]),3600);if(data&&data.signedUrl)src=data.signedUrl}
     const buf=await (await fetch(src)).arrayBuffer();const mp4=String.fromCharCode(...new Uint8Array(buf,4,4))=='ftyp';return S.clipBlobs[u]=URL.createObjectURL(new Blob([buf],{type:mp4?'video/mp4':'video/webm'}))}catch(e){return u}}
+/* ===================== Schnitt-Engine =====================
+   Tor/Chance: 10 s vor dem Knopf bis 4 s danach in Echtzeit, dann EINMAL der Abschluss (ca. 5 s) in Zeitlupe.
+   Anpfiff: 10 s davor bis 4 s danach. Abpfiff: 20 s Abklatschen.
+   Die KI-Analyse misst die Bewegung im Bild: sie findet den Moment des Abschlusses (für die Zeitlupe),
+   schneidet tote Sekunden am Anfang weg und überspringt eingefrorene Stellen. */
+function clipFiles(c){const L=(c.clip||[]).map(u=>{const m=String(u).match(/-(\d+)-[a-z0-9]+\.(?:webm|mp4)$/i);return{u,t0:m?+m[1]:null}});
+  const k=L.filter(x=>x.t0!=null).sort((a,b)=>a.t0-b.t0);k.forEach((x,i)=>x.t1=k[i+1]?Math.min(k[i+1].t0,x.t0+25):x.t0+21);return k.length?k:L}
+function cutWin(c,W0,W1,rate,skip){const F=clipFiles(c),out=[],t=+c.t||0;if(!F.length)return out;
+  if(F[0].t0==null)return[{u:F[F.length-1].u,from:0,to:1e9,rate,at:null}];
+  let R=[[W0,W1]];for(const [a,b] of skip||[]){const n=[];for(const [x,y] of R){if(b<=x||a>=y){n.push([x,y]);continue}if(a-x>.3)n.push([x,a]);if(y-b>.3)n.push([b,y])}R=n}
+  for(const [x,y] of R)for(const f of F){const a=Math.max(x,f.t0),b=Math.min(y,f.t1);if(b-a<.3)continue;out.push({u:f.u,from:a-f.t0,to:b-f.t0,rate,at:t-f.t0,g0:a})}
+  return out.sort((p,q)=>p.g0-q.g0)}
 function clipSegs(c){
-  /* Aufbau: Anpfiff = 10 s davor bis 4 s danach · Tor/Chance = 10 s davor in Echtzeit, dann der Abschluss nochmals in Zeitlupe · Abpfiff = 20 s Abklatschen */
-  const t=+c.t||0,W0=c.m=='start'?t-10:c.m=='end'?t:t-10,W1=c.m=='start'?t+4:c.m=='end'?t+20:t+2.5,segs=[];if(!c.clip||!c.clip.length)return segs;
-  for(const u of c.clip){const m=u.match(/-(\d+)-[a-z0-9]+\.(?:webm|mp4)$/i),t0=m?+m[1]:null;
-    if(t0==null){segs.push({u,from:0,to:1e9,at:null});continue}
-    const from=Math.max(0,W0-t0),to=W1-t0;if(to<=.3||from>=21)continue;segs.push({u,from,to,at:t-t0})}
-  if(!segs.length)segs.push({u:c.clip[c.clip.length-1],from:0,to:c.m=='end'?20:1e9,at:null});
-  if(!c.m&&(c.k=='goal'||c.k=='chance')){const g=segs.find(x=>x.at!=null&&x.at>=x.from-.5&&x.at<=x.to+.5);if(g)segs.push({u:g.u,from:Math.max(0,g.at-3),to:g.at+1,at:null,rate:.6,replay:1})}
-  return segs}
+  if(!c.clip||!c.clip.length)return[];const t=+c.t||0;let P;
+  if(c.m=='start')P=cutWin(c,t-10,t+4,1);
+  else if(c.m=='end')P=cutWin(c,t,t+20,1);
+  else{const ai=aiGet(c),s0=ai&&ai.start!=null?ai.start:t-10,pk=ai&&ai.peak!=null?ai.peak:t-2.5,fz=ai&&ai.frozen||[];
+    P=cutWin(c,s0,t+4,1,fz);const r1=Math.min(t+.5,pk+1.5),r0=Math.max(t-7,r1-5);
+    P=P.concat(cutWin(c,r0,r1,.6,fz).map(x=>({...x,replay:1})))}
+  if(!P.length&&c.clip.length)P=[{u:c.clip[c.clip.length-1],from:0,to:c.m=='end'?20:1e9,rate:1,at:null}];
+  return P}
+/* KI-Analyse: Bewegung pro Bild messen (kleines 64×36-Abbild, Helligkeitsunterschied zum vorherigen Bild) */
+const AIM={};
+const aiKey=c=>'ai2:'+(c.clip||[]).join('|').slice(-160)+'@'+(+c.t||0);
+function aiGet(c){const k=aiKey(c);if(AIM[k]&&AIM[k].done)return AIM[k];try{const j=localStorage.getItem(k);if(j){AIM[k]=JSON.parse(j);AIM[k].done=1;return AIM[k]}}catch(e){}return null}
+function aiAnalyze(c){if(c.m||!(c.k=='goal'||c.k=='chance')||!c.clip||!c.clip.length)return Promise.resolve(null);
+  const k=aiKey(c);if(AIM[k])return AIM[k].done?Promise.resolve(AIM[k]):AIM[k].p;const ex=aiGet(c);if(ex)return Promise.resolve(ex);
+  const job={};AIM[k]=job;job.p=(async()=>{const t=+c.t||0,W0=t-10,W1=t+1,smp=[];
+    const v=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';document.body.appendChild(v);
+    const cv=document.createElement('canvas');cv.width=64;cv.height=36;const x=cv.getContext('2d',{willReadFrequently:true});let prev=null;
+    try{for(const f of clipFiles(c)){if(f.t0==null||f.t1<=W0||f.t0>=W1)continue;const src=await clipSrc(f.u);
+      await DP.prep(v,{u:f.u,src,from:Math.max(0,W0-f.t0)});v.playbackRate=4;try{await v.play()}catch(e){continue}
+      const to=Math.min(W1,f.t1)-f.t0,T=performance.now();prev=null;
+      await new Promise(res=>{const st=()=>{if(v.currentTime>=to||v.ended||performance.now()-T>9000){v.pause();return res()}
+        try{x.drawImage(v,0,0,64,36);const d=x.getImageData(0,0,64,36).data;let sum=0;if(prev){for(let i=0;i<d.length;i+=4)sum+=Math.abs(d[i]+d[i+1]+d[i+2]-prev[i]-prev[i+1]-prev[i+2]);smp.push({g:f.t0+v.currentTime,m:sum/(64*36*3)})}prev=d.slice()}catch(e){}
+        requestAnimationFrame(st)};requestAnimationFrame(st)})}}catch(e){}
+    v.remove();
+    const r={done:1,start:null,peak:null,frozen:[],n:smp.length};
+    if(smp.length>8){const sm=smp.map((p,i)=>({g:p.g,m:(smp[Math.max(0,i-1)].m+p.m+smp[Math.min(smp.length-1,i+1)].m)/3}));
+      const win=sm.filter(p=>p.g>=t-7&&p.g<=t+.5),mx=win.reduce((a,p)=>p.m>a.m?p:a,{m:-1,g:t-2.5});if(mx.m>0)r.peak=mx.g;
+      const all=Math.max(...sm.map(p=>p.m));const early=sm.find(p=>p.g>=t-10&&p.m>=all*.1);if(early&&early.g-1>t-10)r.start=Math.min(t-8,early.g-1);
+      let fs=null;for(const p of smp){if(p.m<.03){if(fs==null)fs=p.g}else{if(fs!=null&&p.g-fs>=1)r.frozen.push([fs,p.g]);fs=null}}if(fs!=null&&smp[smp.length-1].g-fs>=1)r.frozen.push([fs,smp[smp.length-1].g])}
+    Object.assign(job,r);try{localStorage.setItem(k,JSON.stringify(r))}catch(e){}return job})();return job.p}
+/* Doppel-Player: das nächste Stück wird im zweiten Video schon geladen und an die richtige Stelle gespult, während das erste läuft → kein Stocken beim Wechsel */
+const DP={
+ prep(e,p){return new Promise(res=>{let ok=false;const fin=()=>{if(ok)return;ok=true;clearTimeout(tm);e.onloadeddata=e.onseeked=e.onerror=null;res()};const tm=setTimeout(fin,7000);
+   const sk=()=>{const tg=Math.max(0,p.from||0);if(Math.abs(e.currentTime-tg)<.04&&e.readyState>=2){fin();return}e.onseeked=()=>{e.onseeked=null;if(e.readyState>=2)fin();else e.onloadeddata=fin};try{e.currentTime=tg}catch(x){fin()}};
+   e.pause();if(e.dataset.u===p.src&&e.readyState>=2)sk();else{e.dataset.u=p.src;e.onloadeddata=()=>{e.onloadeddata=null;sk()};e.onerror=fin;e.src=p.src;e.load()}})},
+ run(e,p,tick,alive){return new Promise(res=>{e.playbackRate=p.rate||1;const go=()=>e.play().catch(()=>{e.muted=true;e.play().catch(()=>{})});go();
+   let last=-1,moved=performance.now(),T=performance.now(),pz=0;const lim=Math.min(60,(p.to-p.from))/(p.rate||1)*1000+5000;
+   const st=()=>{if(!alive()){e.pause();return res()}
+     if(RL.paused){pz=pz||performance.now();return requestAnimationFrame(st)}if(pz){const d=performance.now()-pz;T+=d;moved+=d;pz=0;go()}
+     const ct=e.currentTime;if(ct!==last){last=ct;moved=performance.now()}tick&&tick(ct);
+     if(ct>=p.to-.03||e.ended||performance.now()-moved>2500||performance.now()-T>lim){e.pause();return res()}
+     requestAnimationFrame(st)};requestAnimationFrame(st)})}};
+/* Stücke nacheinander abspielen, immer abwechselnd auf zwei Videos */
+async function runPieces(E,P,o){let ci=o.ci||0,ready=o.ready||(P[0]?(async()=>{P[0].src=await clipSrc(P[0].u);return DP.prep(E[ci],P[0])})():null);
+  for(let k=0;k<P.length;k++){await ready;if(!o.alive())return ci;const e=E[ci],nx=E[1-ci],p=P[k];o.show&&o.show(e,p);
+    const run=DP.run(e,p,ct=>o.tick&&o.tick(e,p,ct),o.alive);
+    ready=P[k+1]?(async()=>{P[k+1].src=await clipSrc(P[k+1].u);return DP.prep(nx,P[k+1])})():null;
+    await run;ci=1-ci}
+  return ci}
 function reelCard(html,ms){return new Promise(res=>{const o=$('cov');if(!o)return res();o.innerHTML=html;o.className='cov card-on';setTimeout(res,ms)})}
 function reelSB(sc,live){const r={g:RL.g||S.reelR.g};return`<div class="sb rsb"><div>${isG(r.g.h)?BEAR(18):''}${esc(ab(r.g.h))}</div><div class="s">${sc[0]} : ${sc[1]}</div><div>${isG(r.g.a)?BEAR(18):''}${esc(ab(r.g.a))}</div>${live?`<div class="t">${esc(live)}</div>`:''}</div><div class="bug">${BEAR(26)}</div>`}
 async function reelStart(i){
-  const tok=++RL.tok,L=S.clipList||[],r=S.reelR,v=$('cvp');if(!v||!L.length)return;
-  RL.paused=false;const pb=$('rpb');if(pb)pb.textContent='❚❚';if(!S.reelMuted)v.muted=false;{const mb=$('rmb');if(mb)mb.textContent=v.muted?'🔇':'🔊'}
+  const tok=++RL.tok,L=S.clipList||[],r=S.reelR,v=$('cvp'),v2=$('cvp2');if(!v||!v2||!L.length)return;const E=[v,v2];RL.E=E;
+  RL.paused=false;const pb=$('rpb');if(pb)pb.textContent='❚❚';E.forEach(x=>x.muted=!!S.reelMuted);{const mb=$('rmb');if(mb)mb.textContent=v.muted?'🔇':'🔊'}
   const alive=()=>tok===RL.tok&&$('cvp')===v;
-  L.slice(0,3).forEach(c=>c.clip.forEach(u=>clipSrc(u)));
+  L.slice(0,3).forEach(c=>c.clip.forEach(u=>clipSrc(u)));aiAnalyze(L[Math.max(0,i)]||{});
   if(!RM.on&&!$('cvp').muted)reelMusic(true);
   if(i<0){if(!$('cvp').muted)reelHit();await reelCard(`<div class="rint"><div class="flash"></div>${BEAR(84)}<div class="k1">GRIZZLYS LIVE</div><div class="k2">${r.season?'SAISON-RÜCKBLICK':'HIGHLIGHTS'}</div><div class="k3">${r.season?'Die '+L.length+' besten Tore · '+esc(r.g.a.replace('Saison ','')):esc(r.g.h)+' <b>'+r.h+':'+r.a+'</b> '+esc(r.g.a)}</div></div>`,3000);if(!alive())return;i=0}
   for(;i<L.length;i++){
@@ -2093,22 +2151,27 @@ async function reelStart(i){
     const cnt=$('rcnt');if(cnt)cnt.textContent=(i+1)+'/'+L.length;
     RL.g=c._g||r.g;const goal=c.k=='goal',sc=c._b,sa=c._a,who=goal?(c.s=='a'?RL.g.a:RL.g.h):'';
     const ttl=c.m=='start'?'ANPFIFF':c.m=='end'?'ABKLATSCHEN':goal?'TOR':'CHANCE',sub=c.m=='end'?'Abpfiff · '+sa[0]+':'+sa[1]:c.m=='start'?esc(r.g.h)+' – '+esc(r.g.a):esc(c.c||'')+(goal?' · '+esc(who):'');
-    await reelCard(`<div class="rtitle ${goal||c.m?'g':'c'}"><div class="n" style="${c.m?'font-size:clamp(36px,9vw,104px)':''}">${ttl}</div><div class="d">${sub}</div></div>`,1100);if(!alive())return;
-    const segs=clipSegs(c);
-    if(!segs.length){await reelCard(`<div style="width:100%;height:100%;position:relative">${reelSB(sa,c.c)}<div class="rgoal" style="bottom:38%">${goal?`<div class="w1">${isG(who)?'TOOOR!':'TOR'}</div><div class="w2">${esc(who)} · ${sa[0]}:${sa[1]}</div>${c.sc?`<div class="w3">${esc(c.sc)}</div>`:''}`:`<div class="w1" style="background:linear-gradient(90deg,#f0b43c,#c98a12);color:#111">CHANCE ⭐</div>`}<div class="w3" style="opacity:.7">kein Video zu dieser Szene</div></div></div>`,2600);if(!alive())return;continue}if(L[i+1])L[i+1].clip.forEach(u=>clipSrc(u));if(L[i+2])L[i+2].clip.forEach(u=>clipSrc(u));
-    for(const sg of segs){
-      const src=await clipSrc(sg.u);if(!alive())return;
-      {const o=$('cov');o.className='cov';o.innerHTML=reelSB(sg.replay?sa:sc,c.c)+(sg.replay?'<div class="rtag">'+(goal?'DER ABSCHLUSS':'DIE CHANCE')+' · ZEITLUPE</div>':'');}
-      let shown=false;
-      await playSeg(v,src,sg,(err)=>{if(err){const o3=$('cov');if(o3)o3.innerHTML='<div class="rtag">Clip lädt nicht ('+(v.error&&v.error.code)+')</div>';return}
-          if(v.muted&&RM.on){reelMusic(false);const mb=$('rmb');if(mb)mb.textContent='🔇'}
-          const pg=$('rpg');if(pg)pg.style.width=Math.min(100,((i+(Math.min(1,(v.currentTime-sg.from)/Math.max(1,Math.min(sg.to,v.duration||sg.to)-sg.from))))/L.length)*100)+'%';
-                    if(!c.m&&!sg.replay&&sg.at!=null&&!shown&&v.currentTime>=sg.at){shown=true;if(goal){reelHit();const rl=$('reel');if(rl){rl.classList.remove('shake2');void rl.offsetWidth;rl.classList.add('shake2')}}const o2=$('cov');if(o2){o2.innerHTML=reelSB(sa,c.c)+(goal?`<div class="rgoal"><div class="flash"></div><div class="w1">${isG(who)?'TOOOR!':'TOR'}</div><div class="w2">${esc(who)} · ${sa[0]}:${sa[1]}</div>${c.sc?`<div class="w3">${esc(c.sc)}</div>`:''}</div>`:`<div class="rgoal c"><div class="w1">CHANCE ⭐</div></div>`)}}},alive);
-      if(!alive())return;
-    }
+    /* KI-Analyse dieser Szene abwarten (max. 2.5 s), die nächste schon im Hintergrund vorbereiten */
+    const aiP=aiAnalyze(c);
+    const cardP=reelCard(`<div class="rtitle ${goal||c.m?'g':'c'}"><div class="n" style="${c.m?'font-size:clamp(36px,9vw,104px)':''}">${ttl}</div><div class="d">${sub}</div></div>`,1100);
+    await Promise.race([aiP,new Promise(z=>setTimeout(z,2500))]);if(!alive())return;
+    const P=clipSegs(c);let ready=null,ci=RL.ci||0;
+    if(P.length)ready=(async()=>{P[0].src=await clipSrc(P[0].u);return DP.prep(E[ci],P[0])})();
+    await cardP;if(!alive())return;
+    if(L[i+1]){L[i+1].clip.forEach(u=>clipSrc(u));aiAnalyze(L[i+1])}
+    if(!P.length){await reelCard(`<div style="width:100%;height:100%;position:relative">${reelSB(sa,c.c)}<div class="rgoal" style="bottom:38%">${goal?`<div class="w1">${isG(who)?'TOOOR!':'TOR'}</div><div class="w2">${esc(who)} · ${sa[0]}:${sa[1]}</div>${c.sc?`<div class="w3">${esc(c.sc)}</div>`:''}`:`<div class="w1" style="background:linear-gradient(90deg,#f0b43c,#c98a12);color:#111">CHANCE ⭐</div>`}<div class="w3" style="opacity:.7">kein Video zu dieser Szene</div></div></div>`,2600);if(!alive())return;continue}
+    let shown=false,curRep=null;const tot=P.reduce((a,p)=>a+(Math.min(p.to,60)-p.from)/(p.rate||1),0);let doneT=0;
+    RL.ci=await runPieces(E,P,{ci,ready,alive,
+      show:(e,p)=>{E.forEach(x=>x.classList.toggle('off',x!==e));RL.el=e;const o=$('cov');o.className='cov';
+        if(p.replay!==curRep){curRep=p.replay;o.innerHTML=reelSB(p.replay||shown?sa:sc,c.c)+(p.replay?'<div class="rtag">'+(goal?'DER ABSCHLUSS':'DIE CHANCE')+' · ZEITLUPE</div>':'')}},
+      tick:(e,p,ct)=>{const pg=$('rpg');if(pg)pg.style.width=Math.min(100,((i+Math.min(1,(doneT+(ct-p.from)/(p.rate||1))/Math.max(1,tot)))/L.length)*100)+'%';
+        if(ct>=p.to-.04)doneT+=(Math.min(p.to,60)-p.from)/(p.rate||1);
+        if(!c.m&&!p.replay&&p.at!=null&&!shown&&ct>=p.at){shown=true;if(goal){reelHit();const rl=$('reel');if(rl){rl.classList.remove('shake2');void rl.offsetWidth;rl.classList.add('shake2')}}
+          const o2=$('cov');if(o2)o2.innerHTML=reelSB(sa,c.c)+(goal?`<div class="rgoal"><div class="flash"></div><div class="w1">${isG(who)?'TOOOR!':'TOR'}</div><div class="w2">${esc(who)} · ${sa[0]}:${sa[1]}</div>${c.sc?`<div class="w3">${esc(c.sc)}</div>`:''}</div>`:`<div class="rgoal c"><div class="w1">CHANCE ⭐</div></div>`)}}});
+    if(!alive())return;
     $('reel')&&$('reel').classList.add('wipe');setTimeout(()=>$('reel')&&$('reel').classList.remove('wipe'),450);
   }
-  v.pause();const pg=$('rpg');if(pg)pg.style.width='100%';
+  E.forEach(x=>x.pause());const pg=$('rpg');if(pg)pg.style.width='100%';
   {const sc={};L.filter(c=>c.k=='goal'&&c.sc&&isG(c.s=='a'?r.g.a:r.g.h)).forEach(c=>sc[c.sc]=(sc[c.sc]||0)+1);const top=Object.entries(sc).sort((a,b)=>b[1]-a[1]).slice(0,3);
    if(top.length){reelHit();await reelCard(`<div class="rint"><div class="flash"></div><div class="k2">TORSCHÜTZEN</div><div style="display:grid;gap:10px;margin-top:16px">${top.map(([n,k],j)=>`<div class="tsrow" style="animation-delay:${.2+j*.25}s"><span>${['🥇','🥈','🥉'][j]}</span><b>${esc(n)}</b><i>${k} ${k==1?'Tor':'Tore'}</i></div>`).join('')}</div></div>`,3200);if(!alive())return}}
   reelMusic(false);
