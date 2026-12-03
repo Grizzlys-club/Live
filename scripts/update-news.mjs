@@ -33,7 +33,8 @@ try {
     if (body.length < 8) continue;
     const title = body.split(/(?<=[.!?])\s/u)[0].replace(/\s*\d{1,2}\.\d{1,2}\.(\d{4})?\s*$/, '').replace(/^"|"$/g, '').slice(0, 90);
     const imgs = [...new Set([...b.matchAll(/news-bilder\/(\d{8,})\.jpg/g)].map(m => m[1]))].slice(0, 6);
-    news.push({ date, title, text: body, img, imgs, link: URL_ + '#b-' + anchor });
+    const igm = b.match(/https:\/\/(?:www\.)?instagram\.com\/(p|reel|tv)\/[\w-]+\/?/);
+    news.push({ date, title, text: body, img, imgs, link: URL_ + '#b-' + anchor, ig: igm ? igm[0] : null, reel: !!(igm && igm[1] != 'p') });
   }
   if (news.length < 3) throw new Error('Zu wenige Beiträge erkannt (' + news.length + ')');
   await mkdir('data', { recursive: true });
