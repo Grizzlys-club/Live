@@ -1499,7 +1499,7 @@ function paintWatch(){liveReplayCheck();dvrTick();if(((ST&&ST.poll&&ST.poll.id)|
    v.hidden=!show;
    if(show&&!cam.stream&&v.srcObject)v.srcObject.getAudioTracks().forEach(t=>{if(t.enabled===ad)t.enabled=!ad});
    if(show&&!v.srcObject&&!v.src)attach(v);
-   {const nv=phV()=='live'&&mine&&!cam.stream;const ok=v.videoWidth>0&&v.currentTime!==v._lt;if(ok){v._lt=v.currentTime;v._okAt=now()}const miss=nv&&now()-(v._okAt||0)>5000&&now()-(S.watchAt||0)>5000;let m=$('novid');if(nv&&!remote.room&&!remote.pc&&now()-(S.lastSync||0)>6000)syncPull();
+   {const nv=phV()=='live'&&mine&&!cam.stream;const ok=v.videoWidth>0&&v.currentTime!==v._lt;if(ok){v._lt=v.currentTime;v._okAt=now()}const miss=nv&&now()-(v._okAt||0)>5000&&now()-(S.watchAt||0)>5000;let m=$('novid');if(mine&&!cam.stream&&['setup','adIn','live','adOut'].includes(ST.phase)&&!remote.room&&!remote.pc&&now()-(S.lastSync||0)>4000)syncPull();
     if(m&&miss){const d=m.querySelector('[data-why]');if(d)d.textContent=S.pullErr?'Grund: '+S.pullErr:(remote.room?'Verbunden – warte auf das Kamera-Handy.':'Verbinde mit dem Video …')}
     if(miss&&!m){m=document.createElement('div');m.id='novid';m.className='scr pre';m.style.zIndex=3;m.innerHTML='<div><div class="big w" style="font-size:clamp(20px,4vw,34px)">Warte auf das Kamerabild …</div><p class="small" style="color:#e1d6cb;margin:8px 0 0">Spielstand und Ticker laufen weiter. Das Bild kommt automatisch, sobald das Kamera-Handy sendet.</p><p class="small mut" data-why style="margin:6px 0 0"></p></div>';$('pl')&&$('pl').appendChild(m)}else if(!miss&&m)m.remove()}
    if(show&&v.paused&&!v._pp&&(v.srcObject||v.src)){v._pp=1;v.play().catch(()=>{v.muted=true;return v.play().then(()=>{if(!cam.stream&&!S.userMuted)soundHint(true)}).catch(()=>{})}).finally(()=>{v._pp=0})}}
@@ -1661,7 +1661,7 @@ async function lkPull(v){
   const L=await loadLK(),tk=await cfApi('/lk/token','POST',{publish:false});
   const room=new L.Room({adaptiveStream:{pixelDensity:'screen',pauseVideoInBackground:true},dynacast:true});remote.room=room;const ms=new MediaStream();remote.ms=ms;
   room.on(L.RoomEvent.TrackSubscribed,(track,pubn)=>{const w=$('wv');
-    if(track.kind=='video'&&w){remote.vt=track;track.attach(w);remote.ms=w.srcObject||ms;try{const r=track.receiver;if(r&&'playoutDelayHint' in r)r.playoutDelayHint=.5}catch(e){}}
+    if(track.kind=='video'&&w){remote.vt=track;track.attach(w);remote.ms=w.srcObject||ms;try{const r=track.receiver;if(r){if('playoutDelayHint' in r)r.playoutDelayHint=0;if('jitterBufferTarget' in r)r.jitterBufferTarget=0}}catch(e){}}
     else{ms.addTrack(track.mediaStreamTrack);if(w&&w.srcObject&&w.srcObject!==ms){try{w.srcObject.addTrack(track.mediaStreamTrack)}catch(e){}}else if(w){w.srcObject=ms}}
     if(w)attach(w)});
   room.on(L.RoomEvent.TrackUnsubscribed,track=>{try{ms.removeTrack(track.mediaStreamTrack)}catch(e){}});
@@ -1696,10 +1696,10 @@ function onVideo(v){S.video=v&&typeof v=='object'?v:null;syncPull()}
 function closePull(){try{remote.pc&&remote.pc.close()}catch(e){}try{remote.room&&remote.room.disconnect()}catch(e){}remote={pc:null,ms:null,key:'',room:null};const w=$('wv');if(w&&!cam.stream&&!cam.url){w.srcObject=null}}
 async function syncPull(){
   let v=S.video;S.lastSync=now();
-  if(CFG.lk&&!cam.stream&&ST&&['adIn','live','adOut'].includes(ST.phase)&&(!v||!v.on))v={on:true,lk:1,s:'auto-'+(ST.key||ST.gid||'x')};
+  if(CFG.lk&&!cam.stream&&ST&&['setup','adIn','live','adOut'].includes(ST.phase)&&(!v||!v.on))v={on:true,lk:1,s:'auto-'+(ST.key||ST.gid||'x')};
   if(cam.stream||!CFG.worker||!sb||!sbUid||!v||!v.on||!v.s||(!v.lk&&!Array.isArray(v.t))){if(remote.pc||remote.room)closePull();return}
-  if(remote.key===v.s)return;
-  closePull();remote.key=v.s;
+  const kk=v.lk?'lk-room':v.s;if(remote.key===kk)return;
+  closePull();remote.key=kk;
   if(v.lk){try{await lkPull(v);S.pullErr=''}catch(e){console.warn(e);S.pullErr=e&&e.message||'Verbindung fehlgeschlagen';remote.key='';setTimeout(syncPull,6000)}return}
   try{
     const pc=new RTCPeerConnection({iceServers:ICE,bundlePolicy:'max-bundle'});remote.pc=pc;const ms=new MediaStream();remote.ms=ms;
@@ -1989,8 +1989,8 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
 /* ---------- Takt ---------- */
 let lastB=0;
 setInterval(()=>{
-  if(ST&&ctrl()&&cam.stream&&!S.nocam&&['adIn','live','adOut'].includes(ST.phase)&&!pub&&now()>=(S.pubNext||0)&&navigator.onLine!==false){S.pubTry=(S.pubTry||0)+1;S.pubNext=now()+Math.min(15000,1500*S.pubTry);publish()}
-  if(pub&&(!ST||['ended','setup'].includes(ST.phase)))unpublish();
+  if(ST&&ctrl()&&cam.stream&&!S.nocam&&['setup','adIn','live','adOut'].includes(ST.phase)&&!(ST.phase=='setup'&&$('cam').hidden)&&!pub&&now()>=(S.pubNext||0)&&navigator.onLine!==false){S.pubTry=(S.pubTry||0)+1;S.pubNext=now()+Math.min(15000,1500*S.pubTry);publish()}
+  if(pub&&(!ST||ST.phase=='ended'||(ST.phase=='setup'&&$('cam').hidden)))unpublish();
   if(ST&&ctrl()&&iOwn()){
     try{sampleStats(false)}catch(e){console.warn(e)}
     if(ST.phase=='live'&&ST.endAt&&now()>=ST.endAt){delete ST.endAt;segStop();setRun(false);ST.ss=sSec();ST.ad=AD;ST.adAt=now();ST.adI=(ST.adI||0)+1;try{sampleStats(true)}catch(e){}setPhase('adOut');toast('Outro-Werbung läuft – danach endet der Stream automatisch.')}
@@ -2102,7 +2102,7 @@ function clipSegs(c){
 /* KI-Analyse: Bewegung pro Bild messen (kleines 64×36-Abbild, Helligkeitsunterschied zum vorherigen Bild) */
 const AIM={};
 const aiKey=c=>'ai2:'+(c.clip||[]).join('|').slice(-160)+'@'+(+c.t||0);
-function aiGet(c){const k=aiKey(c);if(AIM[k]&&AIM[k].done)return AIM[k];try{const j=localStorage.getItem(k);if(j){AIM[k]=JSON.parse(j);AIM[k].done=1;return AIM[k]}}catch(e){}return null}
+function aiGet(c){if(c.ai&&typeof c.ai=='object')return{...c.ai,done:1};const k=aiKey(c);if(AIM[k]&&AIM[k].done)return AIM[k];try{const j=localStorage.getItem(k);if(j){AIM[k]=JSON.parse(j);AIM[k].done=1;return AIM[k]}}catch(e){}return null}
 function aiAnalyze(c){if(c.m||!(c.k=='goal'||c.k=='chance')||!c.clip||!c.clip.length)return Promise.resolve(null);
   const k=aiKey(c);if(AIM[k])return AIM[k].done?Promise.resolve(AIM[k]):AIM[k].p;const ex=aiGet(c);if(ex)return Promise.resolve(ex);
   const job={};AIM[k]=job;job.p=(async()=>{const t=+c.t||0,W0=t-10,W1=t+1,smp=[];
@@ -2121,6 +2121,10 @@ function aiAnalyze(c){if(c.m||!(c.k=='goal'||c.k=='chance')||!c.clip||!c.clip.le
       const all=Math.max(...sm.map(p=>p.m));const early=sm.find(p=>p.g>=t-10&&p.m>=all*.1);if(early&&early.g-1>t-10)r.start=Math.min(t-8,early.g-1);
       let fs=null;for(const p of smp){if(p.m<.03){if(fs==null)fs=p.g}else{if(fs!=null&&p.g-fs>=1)r.frozen.push([fs,p.g]);fs=null}}if(fs!=null&&smp[smp.length-1].g-fs>=1)r.frozen.push([fs,smp[smp.length-1].g])}
     Object.assign(job,r);try{localStorage.setItem(k,JSON.stringify(r))}catch(e){}return job})();return job.p}
+/* KI-Ergebnis in der Datenbank speichern (nur Admin), damit alle Fans sofort den fertigen Schnitt bekommen */
+async function aiSaveDB(r,list){if(!sb||!ctrl()||!r||!r.key||r.season)return;try{const {data}=await sb.from('games_played').select('events').eq('key',r.key).maybeSingle();if(!data||!Array.isArray(data.events))return;let ch=0;
+  const ev=data.events.map(e=>{const c=list.find(x=>+x.t===+e.t&&x.k===e.k);const a=c&&aiGet(c);if(a&&!e.ai){ch++;return{...e,ai:{start:a.start,peak:a.peak,frozen:a.frozen}}}return e});
+  if(ch)await sb.from('games_played').update({events:ev}).eq('key',r.key)}catch(e){}}
 /* Doppel-Player: das nächste Stück wird im zweiten Video schon geladen und an die richtige Stelle gespult, während das erste läuft → kein Stocken beim Wechsel */
 const DP={
  prep(e,p){return new Promise(res=>{let ok=false;const fin=()=>{if(ok)return;ok=true;clearTimeout(tm);e.onloadeddata=e.onseeked=e.onerror=null;res()};const tm=setTimeout(fin,7000);
@@ -2146,7 +2150,11 @@ async function reelStart(i){
   const tok=++RL.tok,L=S.clipList||[],r=S.reelR,v=$('cvp'),v2=$('cvp2');if(!v||!v2||!L.length)return;const E=[v,v2];RL.E=E;
   RL.paused=false;const pb=$('rpb');if(pb)pb.textContent='❚❚';E.forEach(x=>x.muted=!!S.reelMuted);{const mb=$('rmb');if(mb)mb.textContent=v.muted?'🔇':'🔊'}
   const alive=()=>tok===RL.tok&&$('cvp')===v;
-  L.slice(0,3).forEach(c=>c.clip.forEach(u=>clipSrc(u)));aiAnalyze(L[Math.max(0,i)]||{});
+  L.slice(0,3).forEach(c=>c.clip.forEach(u=>clipSrc(u)));
+  {const todo=L.filter(c=>!c.m&&(c.k=='goal'||c.k=='chance')&&c.clip&&c.clip.length&&!aiGet(c));
+   if(todo.length){for(let j=0;j<todo.length;j++){const o=$('cov');if(o){o.className='cov card-on';o.innerHTML=`<div class="rint">${BEAR(64)}<div class="k2">🤖 KI SCHNEIDET</div><div class="k3">Szene ${j+1} von ${todo.length} wird geprüft …</div><div class="rprog" style="width:min(320px,70%);height:6px;margin-top:14px"><i style="width:${Math.round(j/todo.length*100)}%"></i></div></div>`}
+      try{await Promise.race([aiAnalyze(todo[j]),new Promise(z=>setTimeout(z,15000))])}catch(e){}if(!alive())return}
+     aiSaveDB(r,todo)}}
   if(!RM.on&&!$('cvp').muted)reelMusic(true);
   if(i<0){if(!$('cvp').muted)reelHit();await reelCard(`<div class="rint"><div class="flash"></div>${BEAR(84)}<div class="k1">GRIZZLYS LIVE</div><div class="k2">${r.season?'SAISON-RÜCKBLICK':'HIGHLIGHTS'}</div><div class="k3">${r.season?'Die '+L.length+' besten Tore · '+esc(r.g.a.replace('Saison ','')):esc(r.g.h)+' <b>'+r.h+':'+r.a+'</b> '+esc(r.g.a)}</div></div>`,3000);if(!alive())return;i=0}
   for(;i<L.length;i++){
@@ -2156,13 +2164,13 @@ async function reelStart(i){
     RL.g=c._g||r.g;const goal=c.k=='goal',sc=c._b,sa=c._a,who=goal?(c.s=='a'?RL.g.a:RL.g.h):'';
     const ttl=c.m=='start'?'ANPFIFF':c.m=='end'?'ABKLATSCHEN':goal?'TOR':'CHANCE',sub=c.m=='end'?'Abpfiff · '+sa[0]+':'+sa[1]:c.m=='start'?esc(r.g.h)+' – '+esc(r.g.a):esc(c.c||'')+(goal?' · '+esc(who):'');
     /* KI-Analyse dieser Szene abwarten (max. 2.5 s), die nächste schon im Hintergrund vorbereiten */
-    const aiP=aiAnalyze(c);
+    const aiP=Promise.resolve(aiGet(c));
     const cardP=reelCard(`<div class="rtitle ${goal||c.m?'g':'c'}"><div class="n" style="${c.m?'font-size:clamp(36px,9vw,104px)':''}">${ttl}</div><div class="d">${sub}</div></div>`,1100);
     await Promise.race([aiP,new Promise(z=>setTimeout(z,2500))]);if(!alive())return;
     const P=clipSegs(c);let ready=null,ci=RL.ci||0;
     if(P.length)ready=(async()=>{P[0].src=await clipSrc(P[0].u);return DP.prep(E[ci],P[0])})();
     await cardP;if(!alive())return;
-    if(L[i+1]){L[i+1].clip.forEach(u=>clipSrc(u));aiAnalyze(L[i+1])}
+    if(L[i+1])L[i+1].clip.forEach(u=>clipSrc(u));
     if(!P.length){await reelCard(`<div style="width:100%;height:100%;position:relative">${reelSB(sa,c.c)}<div class="rgoal" style="bottom:38%">${goal?`<div class="w1">${isG(who)?'TOOOR!':'TOR'}</div><div class="w2">${esc(who)} · ${sa[0]}:${sa[1]}</div>${c.sc?`<div class="w3">${esc(c.sc)}</div>`:''}`:`<div class="w1" style="background:linear-gradient(90deg,#f0b43c,#c98a12);color:#111">CHANCE ⭐</div>`}<div class="w3" style="opacity:.7">kein Video zu dieser Szene</div></div></div>`,2600);if(!alive())return;continue}
     let shown=false,curRep=null;const tot=P.reduce((a,p)=>a+(Math.min(p.to,60)-p.from)/(p.rate||1),0);let doneT=0;
     RL.ci=await runPieces(E,P,{ci,ready,alive,
@@ -2203,7 +2211,7 @@ function tickSim(dt){
 
 rerender();
 initClaude();
-loadCfg().then(()=>{initSupabase()});
+loadCfg().then(()=>{initSupabase();if(CFG.lk)setTimeout(()=>{loadLK().catch(()=>{})},1200)});
 loadBesj();
 loadStatic();
 }
