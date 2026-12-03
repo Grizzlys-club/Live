@@ -2,11 +2,16 @@ name: Filme schneiden
 
 # Schneidet nach jedem Spiel die fertigen Videos (Zusammenfassung + Highlight-Film).
 # Läuft alle 20 Minuten jeweils ~18 Minuten lang und schaut alle 15 Sekunden nach neuen Spielen.
+# An Spieltagen startet er sich danach sofort selbst neu, damit es keine Lücke gibt.
 # Braucht das Secret SUPABASE_SERVICE_KEY (Supabase → Project Settings → API Keys → secret / service_role).
 on:
   schedule:
     - cron: '*/20 * * * *'
   workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
 
 concurrency:
   group: films
@@ -30,3 +35,9 @@ jobs:
           SUPABASE_URL: https://gahwuwqpoddatgzcrprh.supabase.co
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: python3 scripts/render_films.py --loop 18
+      - name: Wach bleiben, solange heute gestreamt wird
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f /tmp/again ]; then gh workflow run film.yml --ref main -R "$GITHUB_REPOSITORY"; fi

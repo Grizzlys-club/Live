@@ -2,9 +2,10 @@
 """Grizzlys Live – fertige Filme schneiden (läuft auf GitHub Actions).
 
 Nach jedem Spiel schneidet dieses Skript aus den Tor-/Chancen-Clips zwei fertige Videos:
-  * Zusammenfassung (sum): Anpfiff, alle Tore und Chancen, Abklatschen
-  * Highlight-Film (hl):   alle Tore und Chancen (ohne Anpfiff/Abklatschen)
-Jede Szene: 8 s vor bis 7 s nach dem Knopf in Echtzeit, danach 4 s vor bis 3 s nach dem Knopf in Zeitlupe.
+  * Zusammenfassung (sum): Anpfiff, alle Tore und Chancen, 12 s Abklatschen.
+      Tor: 8 s vor bis 7 s nach dem Knopf, dann 3 s vor bis 3 s nach in Zeitlupe (0.7x). Chance: 8 s vor bis 7 s nach, ohne Zeitlupe.
+  * Highlight-Film (hl): kurz zum Teilen, ohne Titelkarten zwischen den Szenen.
+      Tor: 6 s vor bis 3 s nach, dann 3 s vor bis 1 s nach in Zeitlupe. Chance: 6 s vor bis zum Knopf.
 Das Ergebnis landet als eine MP4-Datei im privaten Speicher (Bucket «clips», Ordner films/).
 
 Aufruf:
@@ -97,9 +98,24 @@ def is_g(n):
     return bool(re.match(r'^(Grizzlys|Unihockey am Greifensee)', str(n or '')))
 
 
-def ab(n):
+def g_tag(n):
+    w = [x for x in re.sub(r'^(Grizzlys|Unihockey am Greifensee)\s*', '', str(n), flags=re.I).split() if x and not re.match(r'^U\d+[A-Z]?$', x, re.I) and x.lower() not in ('and', 'und', '&')]
+    return w[0][:3].upper() if w else ''
+
+
+def ab(n, o=None):
+    """Kürzel für die Anzeigetafel. Bei Grizzlys gegen Grizzlys: Zusatz des Teams (schwarz → SCH, orange → ORA …)."""
     if is_g(n):
-        return 'GRI'
+        if o is None or not is_g(o) or o == n:
+            return 'GRI'
+        a, b = g_tag(n), g_tag(o)
+        if not a or a == b:
+            ua = (re.search(r'U\d+', str(n), re.I) or [''])[0].upper()
+            ub = (re.search(r'U\d+', str(o), re.I) or [''])[0].upper()
+            if ua and ua != ub:
+                return ua
+            return (a[:2] if a else 'GR') + ('1' if str(n) < str(o) else '2')
+        return a
     return re.sub(r'^(UHC|FB|UH|TV)\s+', '', str(n), flags=re.I)[:3].upper()
 
 
@@ -187,7 +203,7 @@ class R:
             args += ['-loop', '1', '-t', '%.2f' % dur, '-i', LOGO]
         ff(args + ['-filter_complex', flt, '-map', '[v]', '-map', '1:a', '-t', '%.2f' % dur] + s.enc() + [s.out()])
 
-    def piece(s, pc, row, ev, slow, goal_at=None):
+    def piece(s, pc, row, ev, slow, goal_at=None, label=None):
         W, H = s.W, s.H
         k = H / 1080
         f = pc['f']
@@ -198,8 +214,8 @@ class R:
         # Anzeigetafel oben links
         sx, sy, sw, sh = int(40 * k), int(36 * k), int(470 * k), int(64 * k)
         fs = int(30 * k)
-        sc_b = '%s   %d : %d   %s' % (ab(home), b[0], b[1], ab(away))
-        sc_a = '%s   %d : %d   %s' % (ab(home), a[0], a[1], ab(away))
+        sc_b = '%s   %d : %d   %s' % (ab(home, away), b[0], b[1], ab(away, home))
+        sc_a = '%s   %d : %d   %s' % (ab(home, away), a[0], a[1], ab(away, home))
         vf = ["scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2:color=black,fps=30,setpts=(PTS-STARTPTS)/%s" % (W, H, W, H, rate),
               "drawbox=x=%d:y=%d:w=%d:h=%d:color=black@0.78:t=fill" % (sx, sy, sw, sh),
               "drawbox=x=%d:y=%d:w=%d:h=%d:color=%s@1:t=fill" % (sx + sw, sy, int(110 * k), sh, ORANGE)]
@@ -226,6 +242,8 @@ class R:
         elif ev.get('k') == 'chance' and not slow and goal_at is not None:
             en = "enable='between(t,%.2f,%.2f)'" % (goal_at, goal_at + 3)
             vf.append("drawtext=fontfile='%s':textfile='%s':fontsize=%d:fontcolor=black:box=1:boxcolor=0xf0b43c@1:boxborderw=%d:x=%d:y=%d:%s" % (FB, txt('CHANCE'), int(44 * k), int(14 * k), int(56 * k), H - int(130 * k), en))
+        if label:
+            vf.append("drawtext=fontfile='%s':textfile='%s':fontsize=%d:fontcolor=white:box=1:boxcolor=black@0.8:boxborderw=%d:x=%d:y=h-%d:enable='lt(t,2.5)'" % (FI, txt(label), int(30 * k), int(12 * k), int(56 * k), int(150 * k)))
         vf.append("format=yuv420p")
         flt = "[0:v]%s[v0];[1:v]scale=%d:-1,format=rgba,colorchannelmixer=aa=0.9[lg];[v0][lg]overlay=W-w-%d:H-h-%d[v]" % (','.join(vf), int(70 * k), int(36 * k), int(30 * k))
         args = ['-ss', '%.3f' % pc['from'], '-t', '%.3f' % pc['len'], '-i', f['p'], '-loop', '1', '-t', '%.3f' % length, '-i', LOGO]
@@ -245,12 +263,27 @@ class R:
         ff(['-f', 'concat', '-safe', '0', '-i', lst, '-c', 'copy', '-movflags', '+faststart', dst])
 
 
-def scene_secs(e):
+SLOW = .7
+
+
+def windows(e, kind):
+    """(Echtzeit-Fenster, Zeitlupen-Fenster oder None) relativ zur Knopf-Zeit t"""
     if e.get('m') == 'start':
-        return 14 + 1.2
+        return (-10, 4), None
     if e.get('m') == 'end':
-        return 20 + 1.2
-    return 15 + 7 / .6 + 1.2 if e.get('clip') else 3
+        return (0, 12), None
+    goal = e.get('k') == 'goal'
+    if kind == 'hl':
+        return ((-6, 3), (-3, 1)) if goal else ((-6, 0), None)
+    return ((-8, 7), (-3, 3)) if goal else ((-8, 7), None)
+
+
+def scene_secs(e, kind):
+    if not e.get('clip'):
+        return 3
+    rt, sl = windows(e, kind)
+    card = .7 if kind == 'sum' else 0
+    return card + (rt[1] - rt[0]) + ((sl[1] - sl[0]) / SLOW if sl else 0)
 
 
 def render(row, kind, local, dst):
@@ -258,7 +291,7 @@ def render(row, kind, local, dst):
     evs = plan(row, kind)
     if not evs:
         return None
-    total = 3 + sum(scene_secs(e) for e in evs) + 3.5
+    total = 3 + sum(scene_secs(e, kind) for e in evs) + 3.5
     vb = int(min(4500, (MAX_MB * 8 * 1024 / total) - 160))
     W, H = (1920, 1080) if vb >= 2400 else (1280, 720)
     vb = max(700, vb)
@@ -278,25 +311,25 @@ def render(row, kind, local, dst):
             ttl, sub = 'ABKLATSCHEN', 'Abpfiff · %d:%d' % e['_a']
         else:
             ttl, sub = ('TOR' if goal else 'CHANCE'), (e.get('c') or '') + ((' · ' + who) if goal else '')
-        r.card([(ttl, 150, 'white' if goal or e.get('m') else '0xf0b43c', 'b'), (sub, 30, '0xffd5b8', 'i')], 1.2)
+        if kind == 'sum':
+            r.card([(ttl, 150, 'white' if goal or e.get('m') else '0xf0b43c', 'b'), (sub, 30, '0xffd5b8', 'i')], .7)
         files = files_of(e, local)
         if not files:
             if goal:
                 r.card([('TOOOR!' if is_g(who) else 'TOR', 120, ORANGE, 'b'), (((e.get('sc') + ' · ') if e.get('sc') else '') + '%s · %d:%d' % (who, e['_a'][0], e['_a'][1]), 32, 'white', 'i'), ('kein Video zu dieser Szene', 24, '0x999999', 'i')], 3)
             continue
-        if e.get('m') == 'start':
-            P = cut(files, t - 10, t + 4, 1)
-        elif e.get('m') == 'end':
-            P = cut(files, t, t + 20, 1)
-        else:
-            P = cut(files, t - 8, t + 7, 1)
-        for pc in P:
-            at = (t - pc['g0']) if pc['g0'] <= t <= pc['g0'] + pc['len'] else None
+        rt, sl = windows(e, kind)
+        P = cut(files, t + rt[0], t + rt[1], 1)
+        for j, pc in enumerate(P):
+            at = (t - pc['g0']) if pc['g0'] <= t <= pc['g0'] + pc['len'] + .05 else None
             if e.get('m'):
                 at = None
-            r.piece(pc, row, e, False, at if (goal or e.get('k') == 'chance') else None)
-        if not e.get('m'):
-            for pc in cut(files, t - 4, t + 3, .6):
+            lbl = None
+            if kind == 'hl' and j == 0:
+                lbl = ('TOR' if goal else 'CHANCE') + ((' · ' + e.get('c')) if e.get('c') else '')
+            r.piece(pc, row, e, False, at if (goal or e.get('k') == 'chance') else None, lbl)
+        if sl:
+            for pc in cut(files, t + sl[0], t + sl[1], SLOW):
                 r.piece(pc, row, e, True)
     if kind == 'sum':
         sc = {}
@@ -322,7 +355,7 @@ def render(row, kind, local, dst):
 
 def ev_hash(row):
     keep = [{k: e.get(k) for k in ('t', 'k', 'm', 's', 'sc', 'c', 'clip')} for e in (row.get('events') or []) if e.get('k') in ('goal', 'chance') or e.get('m')]
-    s = json.dumps([row.get('home'), row.get('away'), row.get('h'), row.get('a'), keep], sort_keys=True)
+    s = json.dumps(['v3', row.get('home'), row.get('away'), row.get('h'), row.get('a'), keep], sort_keys=True)
     return hashlib.sha1(s.encode()).hexdigest()[:10]
 
 
@@ -381,6 +414,17 @@ def todo():
     return out
 
 
+def busy():
+    """Wurde in den letzten 3 Stunden gestreamt? Dann bleibt der Server wach (startet sich selbst neu)."""
+    since = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=3)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    try:
+        a = req('GET', '/rest/v1/live_state?select=id&updated_at=gt.' + urllib.parse.quote(since) + '&limit=1')
+        b = req('GET', '/rest/v1/games_played?select=key&created_at=gt.' + urllib.parse.quote(since) + '&limit=1')
+        return bool(a) or bool(b)
+    except Exception:
+        return False
+
+
 def main():
     a = sys.argv[1:]
     if a[:1] == ['--local']:
@@ -423,6 +467,9 @@ def main():
         if time.time() > stop - 30:
             break
         time.sleep(15)
+    if busy():
+        open('/tmp/again', 'w').write('1')
+        log('Heute wird gestreamt – der Server bleibt wach.')
 
 
 if __name__ == '__main__':
