@@ -31,6 +31,14 @@ async function isAdmin(user, env) {
   });
   return r.ok && (await r.json()) === true;
 }
+async function isMember(user, env) {
+  const r = await fetch(env.SUPABASE_URL + '/rest/v1/rpc/is_member', {
+    method: 'POST', body: '{}',
+    headers: { apikey: env.SUPABASE_KEY, authorization: 'Bearer ' + user.token, 'content-type': 'application/json' }
+  });
+  if (r.status === 404) return true; // Datenbank-Update 8 noch nicht ausgeführt
+  return r.ok && (await r.json()) === true;
+}
 // LiveKit-Zugangsschlüssel (JWT, HS256) – ohne Bibliothek
 const b64url = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 async function lkToken(env, identity, name, canPublish) {
@@ -84,6 +92,7 @@ export default {
       if (p === '/lk/token' && req.method === 'POST') {
         if (!env.LK_URL || !env.LK_API_KEY || !env.LK_API_SECRET) return json({ error: 'Video ist nicht eingerichtet' }, 501, h);
         const b = await req.json().catch(() => ({}));
+        if (!(await isMember(user, env))) return json({ error: 'Dein Konto ist noch nicht freigegeben' }, 403, h);
         const pub = !!b.publish && (await isAdmin(user, env));
         if (b.publish && !pub) return json({ error: 'Nur Admins dürfen senden' }, 403, h);
         const id = (pub ? 'cam-' : 'fan-') + user.id.slice(0, 8) + '-' + Math.random().toString(36).slice(2, 7);
