@@ -1731,7 +1731,7 @@ function segStart(){
 function segStop(){clearTimeout(seg.timer);try{seg.rec&&seg.rec.state!='inactive'&&seg.rec.stop()}catch(e){}seg.rec=null}
 /* Ein Aufnahme-Stück hochladen (nur einmal, auch wenn mehrere Szenen es brauchen) */
 function segUp(x){if(x.url)return Promise.resolve(x.url);if(x.up)return x.up;if(!sb)return Promise.resolve(null);
-  const mp4=/mp4/.test(x.blob.type),name=(ST&&ST.key||'clip').replace(/[^a-z0-9-]/gi,'').toLowerCase().slice(0,40)+'-'+Math.round(x.t0)+'-'+now().toString(36)+Math.random().toString(36).slice(2,5)+(mp4?'.mp4':'.webm');
+  const mp4=/mp4/.test(x.blob.type),name=(ST&&ST.key||'clip').replace(/[^a-z0-9-]/gi,'').toLowerCase().slice(0,40)+'-'+(Math.round(x.t0*10)/10)+'-'+now().toString(36)+Math.random().toString(36).slice(2,5)+(mp4?'.mp4':'.webm');
   x.up=sb.storage.from('clips').upload(name,x.blob,{contentType:mp4?'video/mp4':'video/webm',upsert:true}).then(({error})=>{if(error){x.up=null;return null}x.url=sb.storage.from('clips').getPublicUrl(name).data.publicUrl;return x.url}).catch(()=>{x.up=null;return null});return x.up}
 /* Knopf gedrückt: bei einem Tor wird das Stück VOR dem Tor sofort hochgeladen und das laufende Stück 3.5 s nach dem Knopf abgeschlossen –
    so ist die Live-Zeitlupe nach etwa 10 s bei den Zuschauern. Für die Highlights wird bis 7 s nach dem Knopf weitergefilmt. */
@@ -1874,7 +1874,7 @@ function finishCut(){unpublish();const wait=seg.want.some(w=>w.ev.m=='end')?9000
 function addReplay(src){const g=gameOf(ST.gid);S.replays.unshift({id:'r'+now(),key:ST.key,g:{h:g.h,a:g.a,lg:g.lg},mode:ST.mode,h:ST.h,a:ST.a,date:new Date().toLocaleDateString('de-CH'),dur:Math.max(30,Math.floor(sSec())),ev:[...ST.ev].reverse().filter(e=>e.k!='info'||e.m),src})}
 
 /* ---------- Aktionen ---------- */
-function addEv(k,x,s){ST.ev.unshift({t:Math.floor(sSec()),c:mmss(clock()),p:ST.per,k,x:String(x).slice(0,80),s});ST.rev=(ST.rev||0)+1}
+function addEv(k,x,s){ST.ev.unshift({t:Math.round(sSec()*10)/10,c:mmss(clock()),p:ST.per,k,x:String(x).slice(0,80),s});ST.rev=(ST.rev||0)+1}
 function setRun(b){ST.el=clock();ST.at=now();ST.run=b}
 function setPhase(p){ST.phase=p;broadcast();renderCamBar();paintCam();rerender()}
 function act(a,el){
@@ -2059,10 +2059,10 @@ function rReplay(){
     $('app').innerHTML=`<a href="#replays" class="btn ghost sm">← Alle Highlights</a>
     <div class="hlhead"><div><div class="small mut" style="letter-spacing:.14em;font-weight:800">${esc(r.date)} · ${r.test?'TESTSTREAM':'HIGHLIGHTS'}</div>
      <div class="hlmatch"><span>${isG(r.g.h)?BEAR(34):''}${esc(r.g.h)}</span><b>${r.h}<i>:</i>${r.a}</b><span>${esc(r.g.a)}${isG(r.g.a)?BEAR(34):''}</span></div>
-     <div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill">⚽ ${goals} ${goals==1?'Tor':'Tore'}</span>${ch?`<span class="pill">⭐ ${ch} ${ch==1?'Chance':'Chancen'}</span>`:''}<span class="pill">🎬 ${CL.length} Clips</span><button class="btn sm" data-a="report">📝 Spielbericht</button>${FILM?`<button class="btn sm red" id="fsbtn" data-a="filmsave">📲 In Fotos sichern</button>`:`<button class="btn sm red" data-a="savefilm" data-o="h">📲 In Fotos sichern</button><button class="btn sm" data-a="savefilm" data-o="v" title="Hochformat für Instagram/WhatsApp-Status">📱 Hochformat</button>`}</div></div></div>
+     <div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill">⚽ ${goals} ${goals==1?'Tor':'Tore'}</span>${ch?`<span class="pill">⭐ ${ch} ${ch==1?'Chance':'Chancen'}</span>`:''}<span class="pill">🎬 ${CL.length} Clips</span><button class="btn sm" data-a="report">📝 Spielbericht</button>${FILM?`<button class="btn sm red" id="fsbtn" data-a="filmsave">📲 In Fotos sichern</button>`:S.rtab=='full'?'':`<button class="btn sm" disabled title="Der fertige Film wird auf dem Server geschnitten">⏳ Film wird geschnitten …</button>`}</div></div></div>
     <div class="seg">${[['hl','🎬 Highlight-Film'],['sum','📼 Zusammenfassung']].map(([k,n])=>`<button data-a="rtab" data-t="${k}" class="${S.rtab==k?'on':''}">${n}</button>`).join('')}</div>
     ${FILM?`<div class="wgrid"><div><div class="player reel" id="reel" style="background:#000"><video id="fvp" controls playsinline preload="auto" style="object-fit:contain"></video><div id="fload" class="scr pre" style="z-index:2"><div><div class="big w" style="font-size:22px">Video lädt …</div></div></div></div>
-      <p class="small mut" style="margin:8px 2px 0">🎬 Fertig geschnittenes Video in Full-HD. Tippe auf «📲 In Fotos sichern», um es aufs Handy zu laden.</p></div>`:`${PEND?`<div class="card" style="margin-bottom:10px;border:1px solid #ff660055"><b>🎬 Das fertige Video wird gerade auf dem Server geschnitten.</b><div class="small mut" style="margin-top:4px">Meist 5–20 Minuten nach dem Abpfiff. Diese Seite lädt es automatisch. Bis dahin siehst du hier die Vorschau.</div></div>`:''}
+      <p class="small mut" style="margin:8px 2px 0">🎬 Fertig geschnittenes Video in Full-HD. Tippe auf «📲 In Fotos sichern», um es aufs Handy zu laden.</p></div>`:`${PEND?`<div class="card" style="margin-bottom:10px;border:1px solid #ff660055"><b>🎬 Das fertige Video wird gerade auf dem Server geschnitten.</b><div class="small mut" style="margin-top:4px">Meist 3–10 Minuten nach dem Abpfiff. Diese Seite lädt es automatisch. Bis dahin siehst du hier die Vorschau.</div></div>`:''}
     <div class="wgrid"><div><div class="player reel" id="reel"><video id="cvp" playsinline muted preload="auto"></video><video id="cvp2" class="off" playsinline muted preload="auto"></video><div id="cov" class="cov"></div>
       <div class="rbar"><button class="rb" data-a="rplay" id="rpb" aria-label="Pause">❚❚</button><button class="rb" data-a="rmute" id="rmb" aria-label="Ton">🔇</button><div class="rprog"><i id="rpg"></i></div><span id="rcnt" class="small">1/${CL.length}</span><button class="rb" data-a="rfs" aria-label="Vollbild">⛶</button></div></div></div>`}
      <div class="card"><h3>Clips · ${CL.length}</h3><ul class="feed">${CL.map((c,i)=>`<li data-ci="${i}"><button class="btn sm ghost" data-a="clip" data-i="${i}">▶</button>${c.k=='goal'&&c.clip&&c.clip.length?`<button class="btn sm ghost" data-a="gshare" data-i="${i}" title="Als Video teilen" aria-label="Als Video teilen">📲</button>`:''}<span>${c.m=='start'?'🟢 ':c.m=='end'?'🤝 ':c.k=='goal'?'⚽ ':'⭐ '}${esc(c.m=='end'?'Abklatschen':c.m=='start'?'Anpfiff':c.x)}${c.clip&&c.clip.length?'':' <span class="mut small">(ohne Video)</span>'}<br><span class="small mut">${esc(c.c||'')} · ${c._a[0]}:${c._a[1]}</span></span></li>`).join('')}</ul></div></div>`;
@@ -2098,7 +2098,7 @@ async function clipSrc(u){S.clipBlobs=S.clipBlobs||{};if(S.clipBlobs[u])return S
    Anpfiff: 10 s davor bis 4 s danach. Abpfiff: 20 s Abklatschen.
    Die KI-Analyse misst die Bewegung im Bild: sie findet den Moment des Abschlusses (für die Zeitlupe),
    schneidet tote Sekunden am Anfang weg und überspringt eingefrorene Stellen. */
-function clipFiles(c){const L=(c.clip||[]).map(u=>{const m=String(u).match(/-(\d+)-[a-z0-9]+\.(?:webm|mp4)$/i);return{u,t0:m?+m[1]:null}});
+function clipFiles(c){const L=(c.clip||[]).map(u=>{const m=String(u).match(/-(\d+(?:\.\d+)?)-[a-z0-9]+\.(?:webm|mp4)$/i);return{u,t0:m?+m[1]:null}});
   const k=L.filter(x=>x.t0!=null).sort((a,b)=>a.t0-b.t0);k.forEach((x,i)=>x.t1=k[i+1]?Math.min(k[i+1].t0,x.t0+25):x.t0+21);return k.length?k:L}
 function cutWin(c,W0,W1,rate,skip){const F=clipFiles(c),out=[],t=+c.t||0;if(!F.length)return out;
   if(F[0].t0==null)return[{u:F[F.length-1].u,from:0,to:1e9,rate,at:null}];

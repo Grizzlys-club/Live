@@ -123,9 +123,9 @@ def ab(n, o=None):
 def files_of(ev, local):
     out = []
     for u in ev.get('clip') or []:
-        m = re.search(r'-(\d+)-[a-z0-9]+\.(?:webm|mp4)$', u, re.I)
+        m = re.search(r'-(\d+(?:\.\d+)?)-[a-z0-9]+\.(?:webm|mp4)$', u, re.I)
         if m and u in local:
-            out.append({'u': u, 't0': int(m.group(1)), 'p': local[u]['p'], 'dur': local[u]['dur'], 'a': local[u]['a']})
+            out.append({'u': u, 't0': float(m.group(1)), 'p': local[u]['p'], 'dur': local[u]['dur'], 'a': local[u]['a']})
     out.sort(key=lambda x: x['t0'])
     for i, f in enumerate(out):
         nxt = out[i + 1]['t0'] if i + 1 < len(out) else 1e9
@@ -173,13 +173,13 @@ class R:
         s.parts = []
 
     def enc(s):
-        return ['-c:v', 'libx264', '-preset', 'veryfast', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-r', '30',
-                '-b:v', '%dk' % s.vb, '-maxrate', '%dk' % int(s.vb * 1.4), '-bufsize', '%dk' % int(s.vb * 2),
-                '-g', '60', '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-ac', '2']
+        # Zwischenstück: fast verlustfrei, Grösse egal
+        return ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-pix_fmt', 'yuv420p', '-r', '30',
+                '-c:a', 'pcm_s16le', '-ar', '48000', '-ac', '2', '-f', 'matroska']
 
     def out(s):
         s.n += 1
-        p = os.path.join(TMP, 'part%04d.mp4' % s.n)
+        p = os.path.join(TMP, 'part%04d.mkv' % s.n)
         s.parts.append(p)
         return p
 
@@ -260,7 +260,12 @@ class R:
         with open(lst, 'w') as f:
             for p in s.parts:
                 f.write("file '%s'\n" % p)
-        ff(['-f', 'concat', '-safe', '0', '-i', lst, '-c', 'copy', '-movflags', '+faststart', dst])
+        # alles zusammen neu kodieren: gleichmässig 30 Bilder/s, Ton ohne Lücken -> läuft überall flüssig (auch in Fotos)
+        ff(['-f', 'concat', '-safe', '0', '-i', lst,
+            '-vf', 'fps=30,setpts=N/30/TB,format=yuv420p', '-af', 'aresample=async=1000:first_pts=0,apad',
+            '-c:v', 'libx264', '-preset', 'veryfast', '-profile:v', 'high', '-level', '4.1', '-pix_fmt', 'yuv420p',
+            '-b:v', '%dk' % s.vb, '-maxrate', '%dk' % int(s.vb * 1.4), '-bufsize', '%dk' % int(s.vb * 2), '-g', '60', '-r', '30',
+            '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-ac', '2', '-shortest', '-movflags', '+faststart', dst])
 
 
 SLOW = .7
@@ -355,7 +360,7 @@ def render(row, kind, local, dst):
 
 def ev_hash(row):
     keep = [{k: e.get(k) for k in ('t', 'k', 'm', 's', 'sc', 'c', 'clip')} for e in (row.get('events') or []) if e.get('k') in ('goal', 'chance') or e.get('m')]
-    s = json.dumps(['v3', row.get('home'), row.get('away'), row.get('h'), row.get('a'), keep], sort_keys=True)
+    s = json.dumps(['v4', row.get('home'), row.get('away'), row.get('h'), row.get('a'), keep], sort_keys=True)
     return hashlib.sha1(s.encode()).hexdigest()[:10]
 
 
@@ -398,7 +403,7 @@ def process(row):
 
 
 def todo():
-    since = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=3)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    since = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=14)).strftime('%Y-%m-%dT%H:%M:%SZ')
     rows = req('GET', '/rest/v1/games_played?select=*&ended_at=not.is.null&ended_at=gt.' + urllib.parse.quote(since) + '&order=ended_at.desc&limit=20')
     out = []
     for r in rows or []:
