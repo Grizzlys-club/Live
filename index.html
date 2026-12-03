@@ -724,7 +724,7 @@ function rPlan(){
   $('app').innerHTML=`<h1 class="w">Spielplan</h1><p class="mut" style="margin:10px 0 20px">Saison 2026/27 · Herren 4. Liga Gruppe 5 · Junioren U18C Gruppe 5 · Nachwuchs BESJ-Liga</p>
   <div class="row" style="justify-content:space-between"><div class="seg">${[['alle','Alle'],['herren','Herren'],['u18','U18'],['kids','Nachwuchs']].map(([k,n])=>`<button data-a="tab" data-t="${k}" class="${t==k?'on':''}">${n}</button>`).join('')}</div><button class="btn ghost sm" data-a="cal">📅 Kalender abonnieren</button></div>
   ${t=='kids'?kidsHTML():
-  `${t=='herren'||t=='u18'?leagueTable(t):''}<div class="sec" style="margin-top:22px"><h2 class="w" style="margin-bottom:14px">Kommende Spiele</h2><div class="list">${GAMES.filter(g=>f(g.h+g.a)).map(gameRow).join('')}</div></div>
+  `${t=='herren'||t=='u18'?leagueTable(t):''}<div class="sec" style="margin-top:22px"><h2 class="w" style="margin-bottom:14px">Kommende Spiele</h2><div class="list">${GAMES.filter(g=>f(g.h+g.a)&&new Date(g.d)>now()-3*36e5&&(!g.kid||new Date(g.d)<now()+7*864e5)).slice(0,40).map(gameRow).join('')}</div></div>
    <div class="sec"><h2 class="w" style="margin-bottom:14px">Resultate</h2><div class="list">${RESULTS.filter(r=>f(r[1]+r[2])).map(resRow).join('')}</div></div>`}
   ${t=='alle'?['herren','u18'].map(leagueTable).join(''):''}
   ${t=='kids'?'':'<p class="note">Quelle: grizzlys.club/spielplan, Stand 30.11.2026. Herren und U18 spielen mit 2 Dritteln. Spiele ohne Drittel (Nachwuchs, eigene Spiele) dauern höchstens 30 Minuten: nur Zeit starten und stoppen, bei 30:00 stoppt die Uhr automatisch.</p>'}`;
@@ -741,6 +741,7 @@ let BESJ=null,besjState='load';
 const VENUES={'2026-09-12':'Sportanlage Hüssenbüel, Hinwil','2026-10-31':'Kuspo Gries, Volketswil','2026-11-14':'Sporthalle Mettlen, Pfäffikon ZH','2026-12-05':'Sporthalle Mettlen, Pfäffikon ZH','2027-01-16':'Mehrzweckhalle Dorf, Bäretswil','2027-01-30':'Sportanlage Hüssenbüel, Hinwil','2027-03-20':'Mehrzweckhalle Dorf, Bäretswil'};
 async function loadBesj(){
   try{const r=await fetch('data/besj.json',{cache:'no-cache'});if(!r.ok)throw 0;const j=await r.json();if(!j||!Array.isArray(j.comps))throw 0;BESJ=j;besjState='ok'}catch(e){besjState='err'}
+  try{mergeGames()}catch(e){console.warn(e)}
   if(view()=='spielplan'&&S.tab=='kids')rPlan();
   if(view()=='live'&&$('cam').hidden)rHome();
 }
@@ -1279,6 +1280,42 @@ function seasonR(){const y=new Date().getMonth()>=7?new Date().getFullYear():new
     for(const e of all){const b4=[h,a];if(e.k=='goal'){e.s=='a'?a++:h++}if(e.k=='goal'&&isG(e.s=='a'?x.away:x.home)&&Array.isArray(e.clip)&&e.clip.length)ev.push({...e,_b:b4,_a:[h,a],_g:{h:x.home,a:x.away},_d:new Date(x.created_at).toLocaleDateString('de-CH'),_v:V.filter(v=>v.game_key==x.key&&v.ev_t==+e.t).length,_ts:new Date(x.created_at).getTime()+(+e.t||0)*1000})}}
   ev.sort((a,b)=>b._v-a._v||a._ts-b._ts);const best=ev.slice(0,15).sort((a,b)=>a._ts-b._ts);best.forEach((e,i)=>e.t=i*1000+(+e.t||0)%1000);
   return{id:'season',key:'season',season:1,g:{h:'Grizzlys',a:'Saison '+y+'/'+String(y+1).slice(2),lg:'Saison-Rückblick'},h:best.length,a:0,date:'Saison '+y+'/'+String(y+1).slice(2),ev:best,count:ev.length}}
+
+/* ========== Alle Spiele automatisch: Herren/U18 von grizzlys.club, Nachwuchs von der BESJ-Liga ========== */
+const hid=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return(h>>>0).toString(36)};
+const sameT=(a,b)=>gName(a).toLowerCase()==gName(b).toLowerCase();
+function mergeGames(){
+  const T=S.tables&&S.tables.games||{};
+  for(const k of ['herren','u18'])for(const x0 of T[k]||[]){const x={...x0},m=String(x.a).match(/^(.*?)\s+(\d{1,2})\s*[:\-–]?\s*(\d{1,2})$/);if(m&&x.th==null){x.a=m[1];x.th=+m[2];x.ta=+m[3]}
+    const d=String(x.d).slice(0,16),ex=GAMES.find(g=>String(g.d).slice(0,10)==d.slice(0,10)&&sameT(g.h,x.h)&&sameT(g.a,x.a));
+    if(ex){if(x.id)ex.su=x.id;if(!ex.v&&x.v)ex.v=x.v}else if(new Date(d)>new Date(Date.now()-60*86400e3))GAMES.push({id:'su'+x.id,d,h:gName(x.h),a:gName(x.a),lg:x.lg||(k=='herren'?'Herren 4. Liga':'Junioren U18C'),v:x.v||'',su:x.id});
+    if(x.th!=null&&!RESULTS.some(r=>r[0]==d.slice(0,10)&&sameT(r[1],x.h)&&sameT(r[2],x.a)))RESULTS.push([d.slice(0,10),gName(x.h),gName(x.a),x.th,x.ta,x.lg||'']);
+  }
+  if(BESJ)for(const c of BESJ.comps)for(const x of c.games){if(!isG(x.home)&&!isG(x.away))continue;
+    const d=String(x.t).replace(' ','T').slice(0,16),h=gName(x.home),a=gName(x.away),ex=GAMES.find(g=>g.kid&&String(g.d).slice(0,16)==d&&g.h==h&&g.a==a);
+    if(ex){ex.besj=[x.th,x.tg];continue}
+    GAMES.push({id:'b'+hid(d+h+a),d,h,a,lg:'Nachwuchs · '+c.name,v:VENUES[d.slice(0,10)]||'',mode:'free',kid:1,besj:[x.th,x.tg]})}
+  for(const g of GAMES)if(isG(g.h)||isG(g.a))g.stream=1;
+  GAMES.sort((a,b)=>new Date(a.d)-new Date(b.d));RESULTS.sort((a,b)=>b[0].localeCompare(a[0]));S.merged=1}
+/* Offizielles Resultat (falls nicht gestreamt) */
+function offRes(g){if(g.besj&&g.besj[0]!=null)return{h:g.besj[0],a:g.besj[1],src:'BESJ-Liga'};const r=RESULTS.find(r=>r[0]==String(g.d).slice(0,10)&&sameT(r[1],g.h)&&sameT(r[2],g.a));return r?{h:r[3],a:r[4],src:'swiss unihockey'}:null}
+function unstreamed(){const done=new Set((S.shared||[]).map(x=>String(x.key).replace(/-\d{4}-\d{2}-\d{2}$/,'')));const lim=Date.now()-45*86400e3;
+  return GAMES.filter(g=>!g.test&&(isG(g.h)||isG(g.a))&&new Date(g.d)<now()-30*60e3&&new Date(g.d)>lim&&!done.has(String(g.id))).map(g=>({g,r:offRes(g)})).filter(x=>x.r).reverse()}
+function unstreamedHTML(){const L=unstreamed().slice(0,20);if(!L.length)return'';
+  return`<section class="sec"><div class="sech"><h2 class="w">📋 Weitere Resultate</h2><span class="small mut">Spiele ohne Stream · offizielles Resultat</span></div><div class="list">${L.map(({g,r})=>`<div class="row" style="justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:14px;background:#ffffff08">
+   <span><span class="small mut">${new Date(g.d).toLocaleDateString('de-CH',{day:'2-digit',month:'2-digit'})} · ${esc(g.lg||'')}</span><br><b>${esc(g.h)}</b> <span class="pill" style="font-family:Bungee">${r.h} : ${r.a}</span> <b>${esc(g.a)}</b></span>
+   <span class="row"><span class="small mut">Quelle: ${esc(r.src)}</span>${ctrl()?`<button class="btn sm" data-a="scorers" data-g="${esc(g.id)}">✍ Torschützen eintragen</button>`:''}</span></div>`).join('')}</div></section>`}
+function scorersModal(id){const g=gameOf(id),r=g&&offRes(g);if(!g||!r)return;const gs=isG(g.h)?'h':'a',n=gs=='h'?r.h:r.a,pl=playersOf(teamOf(g));
+  $('modal').hidden=false;$('modal').innerHTML=`<form class="card" id="scf" style="display:grid;gap:10px;max-width:520px"><h2 class="w" style="font-size:22px">✍ Torschützen</h2><p class="small mut" style="margin:0">${esc(g.h)} ${r.h}:${r.a} ${esc(g.a)} · ${n} ${n==1?'Tor':'Tore'} der Grizzlys. Leer lassen, wenn unbekannt.</p>
+   <datalist id="scl">${pl.map(x=>`<option value="${esc(pLabel(x))}">`).join('')}</datalist>
+   ${Array.from({length:Math.min(n,30)},(_,i)=>`<label class="row" style="gap:10px">⚽ ${i+1}.<input class="scin" list="scl" maxlength="40" placeholder="Nr. oder Name" style="flex:1"></label>`).join('')||'<p class="small">Die Grizzlys haben in diesem Spiel kein Tor geschossen.</p>'}
+   <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-a="modalx">Abbrechen</button><button class="btn red">Speichern</button></div></form>`;
+  $('scf').onsubmit=async e=>{e.preventDefault();const names=[...document.querySelectorAll('.scin')].map(i=>i.value.trim()).map(v=>/^\d{1,2}$/.test(v)?'Nr. '+v:v);
+    const ev=[];let t=60;names.forEach((sc,i)=>{ev.push({t:t+=60,c:'',p:0,k:'goal',x:'Tor '+(gs=='h'?g.h:g.a)+(sc?' – '+sc:''),s:gs,sc:sc||undefined})});
+    const og=gs=='h'?r.a:r.h;for(let i=0;i<og;i++)ev.push({t:t+=60,c:'',p:0,k:'goal',x:'Tor '+(gs=='h'?g.a:g.h),s:gs=='h'?'a':'h'});
+    const row={key:g.id+'-'+String(g.d).slice(0,10),team:teamOf(g),home:gName(g.h),away:gName(g.a),h:r.h,a:r.a,events:ev,duration:0,test:false};
+    const {error}=await sb.from('games_played').upsert(row);if(error){toast('Speichern ging nicht: '+error.message);return}
+    $('modal').hidden=true;toast('✅ Gespeichert – zählt jetzt für die Topskorer.');try{const {data}=await sb.from('games_played').select('*').order('created_at',{ascending:false}).limit(60);S.shared=data||S.shared}catch(x){}rerender()}}
 /* ---------- Live-Wiederholung nach einem Tor ---------- */
 let LRP={tok:0};
 function liveReplayCheck(){if(!ST||ST.phase!='live'||!ST.rp||cam.stream)return;const rp=ST.rp;if(S.rpSeen===rp.id)return;S.rpSeen=rp.id;if(Math.abs(now()-(+rp.at||0))>60000)return;liveReplay(rp)}
@@ -1435,6 +1472,7 @@ async function loadStatic(){
   try{const r=await fetch('data/calendars.json',{cache:'no-cache'});if(r.ok)S.cals=await r.json()}catch(e){}
   try{const r=await fetch('data/logos.json',{cache:'no-cache'});if(r.ok){const j=await r.json();if(j&&typeof j=='object')LOGOS=j}}catch(e){}
   try{const r=await fetch('data/tables.json',{cache:'no-cache'});if(r.ok){const j=await r.json();if(j&&j.tables)S.tables=j}}catch(e){}
+  try{mergeGames()}catch(e){console.warn(e)}
   if(location.hash=='#werbung'||location.hash=='#plakat'||(['spielplan','live','teams'].includes(view())&&$('cam').hidden))rerender();
 }
 const keyOf=g=>g.test?'test-'+now().toString(36):String(g.id).startsWith('c')?String(g.id):g.id+'-'+String(g.d).slice(0,10);
@@ -1694,6 +1732,7 @@ function act(a,el){
      if(st=='gesperrt')confirmBox('Konto sperren?',`${u?u.name+' ('+u.email+')':'Dieses Konto'} kann dann nichts mehr sehen. Du kannst es später wieder freigeben.`,go_);else go_();return}
    case'stcheck':{sb.rpc('my_status').then(r=>{if(r.data=='ok'){S.status='ok';sbJoin();toast('✅ Freigegeben – willkommen!')}else toast('Noch nicht freigegeben. Bitte etwas Geduld.');rerender()});return}
    case'crep':reportMsg(+d.i);return;
+   case'scorers':scorersModal(d.g);return;
    case'repdel':{const id=+d.c;sb.from('chat').delete().eq('id',id).then(()=>sb.from('reports').delete().eq('chat_id',id)).then(()=>{const i=chat.findIndex(m=>m.id==id);if(i>=0){chat.splice(i,1);paintChat()}toast('Nachricht gelöscht.');loadReports()});return}
    case'repok':sb.from('reports').delete().eq('chat_id',+d.c).then(()=>{toast('Meldung ignoriert.');loadReports()});return;
    case'mfaon':mfaEnroll();return;
@@ -1830,6 +1869,7 @@ function rReplays(){
    <div><h3>${esc(r.g.h)} – ${esc(r.g.a)}${r.test?' <span class="pill" style="background:#f0b43c;color:#111">TEST</span>':''}</h3><p class="small mut" style="margin:4px 0 0">${esc(r.date)} ·${r.src?' 🎥 Video ·':''} Highlights ${mmss(tot(clips(r,'hl')))} · Kurzfassung ${mmss(tot(clips(r,'sum')))}</p></div>
    <div class="row">${ctrl()?`<button class="btn ghost sm" data-a="rdel" data-r="${esc(r.id)}" aria-label="Löschen" title="Löschen">🗑</button>`:''}<button class="btn red sm" data-a="openrep" data-r="${esc(r.id)}" data-t="hl">Highlights</button><button class="btn sm" data-a="openrep" data-r="${esc(r.id)}" data-t="sum">Zusammenfassung</button><button class="btn ghost sm" data-a="openrep" data-r="${esc(r.id)}" data-t="full">Ganzes Spiel</button></div></div>`).join('')}</div>`
   :`<div class="hero" style="text-align:center"><div style="font-size:44px">🎬</div><h2 class="w" style="margin-top:8px">Noch keine Highlights</h2><p class="mut" style="max-width:46ch;margin:10px auto 20px">Sobald ein Livestream beendet ist, erscheint das Spiel hier – fertig geschnitten.</p><button class="btn white" data-a="watch" data-g="${nextStream().id}">Zum nächsten Stream</button></div>`}
+  ${unstreamedHTML()}
   ${(()=>{const lb=leaderboard(),ts=topscorers();return(lb.length||ts.length)?`<section class="sec cols">${lb.length?`<div><h2 class="w" style="margin-bottom:14px">Tipp-Rangliste</h2><div class="card" style="padding:6px 10px"><table class="tbl"><thead><tr><th>#</th><th style="text-align:left">Name</th><th>Tipps</th><th>Exakt</th><th>Pt</th></tr></thead><tbody>${lb.map((o,i)=>`<tr class="${o.me?'gr':''}"><td>${i+1}</td><td style="text-align:left">${esc(o.name)}${o.me?' (du)':''}</td><td>${o.n}</td><td>${o.ex}</td><td><b>${o.p}</b></td></tr>`).join('')}</tbody></table></div></div>`:''}
    ${ts.length?`<div><h2 class="w" style="margin-bottom:14px">Topskorer</h2><div style="display:grid;gap:12px">${ts.map(t=>`<div class="card"><h3>${esc(t.team)}</h3><div style="display:grid;gap:6px;margin-top:8px">${t.list.map(([n,c],i)=>`<div class="row" style="justify-content:space-between"><span>${i+1}. ${esc(n)}</span><b>${c} ${c==1?'Tor':'Tore'}</b></div>`).join('')}</div></div>`).join('')}</div></div>`:''}</section>`:''})()}`;
 }
