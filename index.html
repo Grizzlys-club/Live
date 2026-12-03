@@ -302,6 +302,11 @@ input,select{min-height:48px;padding:10px 14px;border-radius:12px;border:1.5px s
 .poster .p3{font-family:Bungee;font-size:64px;line-height:1;color:#fff}.poster .qrbox{width:min(360px,70vw);aspect-ratio:1;background:#fff;border-radius:18px;padding:14px}.poster .qrbox svg{width:100%;height:100%}
 .poster .p4{font-weight:800;font-size:20px}.poster .p5{font-family:Bungee;color:#ff6600;font-size:22px}.poster .p6{display:grid;gap:4px;font-size:17px;background:#ffffff10;border-radius:14px;padding:14px 20px}.poster .p6 b{color:#ffb37a}.poster .p7{color:#aaa;font-size:14px}
 @media print{@page{size:A4;margin:10mm}body{background:#fff!important}header,nav,.noprint,#tabs{display:none!important}.poster{border:0;background:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact;max-width:none;min-height:270mm;align-content:center}}
+
+.reel video{transition:transform 1.3s cubic-bezier(.2,.8,.2,1)}.reel video.zin{transform:scale(1.22)}
+.reel.shake2{animation:shake2 .5s}@keyframes shake2{15%{transform:translate(-8px,4px)}30%{transform:translate(8px,-4px)}45%{transform:translate(-6px,3px)}60%{transform:translate(5px,-2px)}80%{transform:translate(-2px,1px)}}
+.tsrow{display:flex;align-items:center;gap:14px;background:#ffffff12;border-radius:14px;padding:10px 18px;font-size:clamp(16px,2.6vw,24px);animation:rUp1 .5s both}.tsrow b{font-family:Bungee}.tsrow i{font-style:normal;color:#ffb37a;margin-left:auto;font-weight:800}
+.reel .cov .rgoal .w1{text-shadow:0 0 30px #ff660099}
 </style>
 </head>
 <body>
@@ -411,7 +416,7 @@ function snapshot(){return{...ST,el:clock(),ss:sSec(),ad:adLeft(),ban:ST.ban?{..
 function broadcast(){if(!ctrl()||!ST)return;if(ST.owner&&ST.owner!==DEV)return;if(room)room.emit('state',snapshot()).catch(()=>{});else if(sb)sbPush()}
 let actx=null;
 function unlockAudio(){try{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();if(actx.state=='suspended')actx.resume()}catch(e){}}
-window.addEventListener('hashchange',()=>{if(sbChan&&S.conn)sbChan.track({n:S.name.slice(0,30),at:now(),w:location.hash.slice(1,40)}).catch(()=>{})});
+window.addEventListener('hashchange',()=>{if(RM.on&&view()!='replay')reelMusic(false);if(sbChan&&S.conn)sbChan.track({n:S.name.slice(0,30),at:now(),w:location.hash.slice(1,40)}).catch(()=>{})});
 document.addEventListener('pointerdown',()=>{if(S.fx)unlockAudio()},{once:true});
 function goalFx(){
   if(!S.fx)return;
@@ -952,7 +957,7 @@ const SFX={ctx:null,out:null,nodes:[]};
 function sfxStop(){SFX.nodes.forEach(n=>{try{n.stop()}catch(e){}});SFX.nodes=[];if(SFX.bus){try{SFX.bus.disconnect()}catch(e){}SFX.bus=null}}
 function sfxPlay(p,offset){
   try{if(!SFX.ctx){SFX.ctx=new (window.AudioContext||window.webkitAudioContext)();SFX.out=SFX.ctx.createGain();SFX.out.gain.value=.6;const c=SFX.ctx.createDynamicsCompressor();c.threshold.value=-14;c.ratio.value=4;SFX.out.connect(c);c.connect(SFX.ctx.destination)}}catch(e){return}
-  const A=SFX.ctx;A.resume&&A.resume();sfxStop();const T0=A.currentTime+.06-offset,on=t=>t>=offset-.01,at=t=>T0+t;
+  const A=SFX.ctx;A.resume&&A.resume();if(p!='hit')sfxStop();const T0=A.currentTime+.06-offset,on=t=>t>=offset-.01,at=t=>T0+t;
   const keep=n=>{SFX.nodes.push(n);return n};
   if(!SFX.noise){const b=A.createBuffer(1,A.sampleRate*2,A.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;SFX.noise=b}
   const noise=SFX.noise;
@@ -981,6 +986,8 @@ function sfxPlay(p,offset){
   const lead=(a,notes,step=.25,v=.07)=>notes.forEach((f,k)=>{const t=a+k*step;if(f&&on(t))voice(at(t),f,step*.9,{type:'sawtooth',v,lp:3200,det:12}).connect(dl)});
   const beep=t=>{voice(at(t),1318.5,.14,{type:'square',v:.09,lp:5000,dest:SFX.out});voice(at(t),659.25,.14,{type:'square',v:.06,lp:3000,dest:SFX.out})};
   const big=(t,root=220)=>{[1,1.26,1.5,2,2.52].forEach(m=>voice(at(t),root*m,1.6,{v:.06,lp:3500,a:.01,det:14,hold:.4}));impact(at(t))};
+  if(p=='hit'){impact(at(0),.9);whoosh(at(0)-.05);[220,277,330,440].forEach(f=>voice(at(0),f,.9,{v:.05,lp:3000,det:12,dest:SFX.out}));return}
+  if(p=='reel'){pad(0,16,.04);groove(0,16,.55);arp(0,16,.03);lead(8,[880,0,987.77,1046.5,0,987.77,880,659.25],.25,.04);return}
   if(p=='adIn'){
     if(on(0))riser(at(0),.6);if(on(.6))impact(at(.6));pad(0,4,.04);arp(1,4,.03);if(on(2.8))riser(at(2.8),1.2,.3);
     [4,6.5,9.33,12.17,15].forEach(t=>on(t)&&whoosh(at(t)-.18));
@@ -1638,7 +1645,7 @@ function act(a,el){
    case'rtab':S.rtab=d.t;S.sim=null;rReplay();return;
    case'play':playList();return;
    case'rplay':{const v=$('cvp');if(!v)break;if(v.paused){v.play().catch(()=>{});el.textContent='❚❚'}else{v.pause();el.textContent='▶'}return}
-   case'rmute':{const v=$('cvp');if(!v)break;v.muted=!v.muted;el.textContent=v.muted?'🔇':'🔊';return}
+   case'rmute':{const v=$('cvp');if(!v)break;v.muted=!v.muted;el.textContent=v.muted?'🔇':'🔊';S.reelMuted=v.muted;reelMusic(!v.muted);return}
    case'rfs':{const p=$('reel');if(!p)break;(document.fullscreenElement?document.exitFullscreen():(p.requestFullscreen?p.requestFullscreen():($('cvp').webkitEnterFullscreen&&$('cvp').webkitEnterFullscreen()))).catch?.(()=>{});return}
    case'rreplay':reelStart(-1);return;
    case'clip':playClip(+d.i);return;
@@ -1767,6 +1774,12 @@ function rReplay(){
   ${r.src?'':'<p class="note">Ohne Kameraaufnahme werden die Clips hier simuliert. Mit Kamera schneidet die Seite das echte Video.</p>'}`;
   const v=$('rv');if(v&&r.src){v.src=r.src;if(S.sim&&!full)v.addEventListener('loadedmetadata',seekClip,{once:true})}
 }
+
+/* Musik unter dem Highlight-Film (leise, selbst erzeugt) */
+const RM={on:false,t:0};
+function reelMusic(on){clearTimeout(RM.t);RM.on=on;if(!on){sfxStop();if(SFX.out)SFX.out.gain.value=.6;return}
+  if(S.reelNoMusic)return;try{sfxPlay('reel',0);if(SFX.out)SFX.out.gain.value=.22}catch(e){}RM.t=setTimeout(()=>{if(RM.on&&$('cvp'))reelMusic(true);else reelMusic(false)},16000)}
+function reelHit(){if(S.reelNoMusic||!SFX.ctx)return;try{const g=SFX.out.gain.value;SFX.out.gain.value=.5;sfxPlay('hit',0);setTimeout(()=>{if(SFX.out)SFX.out.gain.value=RM.on?.22:g},1200)}catch(e){}}
 /* ---------- Highlight-Film ---------- */
 let RL={tok:0};
 async function clipSrc(u){S.clipBlobs=S.clipBlobs||{};if(S.clipBlobs[u])return S.clipBlobs[u];
@@ -1783,10 +1796,11 @@ function reelCard(html,ms){return new Promise(res=>{const o=$('cov');if(!o)retur
 function reelSB(sc,live){const r=S.reelR;return`<div class="sb rsb"><div>${isG(r.g.h)?BEAR(18):''}${esc(ab(r.g.h))}</div><div class="s">${sc[0]} : ${sc[1]}</div><div>${isG(r.g.a)?BEAR(18):''}${esc(ab(r.g.a))}</div>${live?`<div class="t">${esc(live)}</div>`:''}</div><div class="bug">${BEAR(26)}</div>`}
 async function reelStart(i){
   const tok=++RL.tok,L=S.clipList||[],r=S.reelR,v=$('cvp');if(!v||!L.length)return;
-  RL.paused=false;const pb=$('rpb');if(pb)pb.textContent='❚❚';
+  RL.paused=false;const pb=$('rpb');if(pb)pb.textContent='❚❚';if(!S.reelMuted)v.muted=false;{const mb=$('rmb');if(mb)mb.textContent=v.muted?'🔇':'🔊'}
   const alive=()=>tok===RL.tok&&$('cvp')===v;
   L.slice(0,3).forEach(c=>c.clip.forEach(u=>clipSrc(u)));
-  if(i<0){await reelCard(`<div class="rint"><div class="flash"></div>${BEAR(84)}<div class="k1">GRIZZLYS LIVE</div><div class="k2">HIGHLIGHTS</div><div class="k3">${esc(r.g.h)} <b>${r.h}:${r.a}</b> ${esc(r.g.a)}</div></div>`,3000);if(!alive())return;i=0}
+  if(!RM.on&&!$('cvp').muted)reelMusic(true);
+  if(i<0){if(!$('cvp').muted)reelHit();await reelCard(`<div class="rint"><div class="flash"></div>${BEAR(84)}<div class="k1">GRIZZLYS LIVE</div><div class="k2">HIGHLIGHTS</div><div class="k3">${esc(r.g.h)} <b>${r.h}:${r.a}</b> ${esc(r.g.a)}</div></div>`,3000);if(!alive())return;i=0}
   for(;i<L.length;i++){
     const c=L[i];RL.i=i;document.querySelectorAll('[data-ci]').forEach(li=>li.classList.toggle('on',+li.dataset.ci==i));
     document.querySelectorAll('[data-a=clip]').forEach(b=>b.className='btn sm '+(+b.dataset.i==i?'red':'ghost'));
@@ -1801,13 +1815,18 @@ async function reelStart(i){
       {const o=$('cov');o.className='cov';o.innerHTML=reelSB(sg.replay?sa:sc,c.c)+(sg.replay?'<div class="rtag">REPLAY · ZEITLUPE</div>':'');}
       let shown=false;
       await playSeg(v,src,sg,(err)=>{if(err){const o3=$('cov');if(o3)o3.innerHTML='<div class="rtag">Clip lädt nicht ('+(v.error&&v.error.code)+')</div>';return}
+          if(v.muted&&RM.on){reelMusic(false);const mb=$('rmb');if(mb)mb.textContent='🔇'}
           const pg=$('rpg');if(pg)pg.style.width=Math.min(100,((i+(Math.min(1,(v.currentTime-sg.from)/Math.max(1,Math.min(sg.to,v.duration||sg.to)-sg.from))))/L.length)*100)+'%';
-          if(!c.m&&!sg.replay&&sg.at!=null&&!shown&&v.currentTime>=sg.at){shown=true;const o2=$('cov');if(o2){o2.innerHTML=reelSB(sa,c.c)+(goal?`<div class="rgoal"><div class="flash"></div><div class="w1">${isG(who)?'TOOOR!':'TOR'}</div><div class="w2">${esc(who)} · ${sa[0]}:${sa[1]}</div>${c.sc?`<div class="w3">${esc(c.sc)}</div>`:''}</div>`:`<div class="rgoal c"><div class="w1">CHANCE ⭐</div></div>`)}}},alive);
+          if(goal&&!sg.replay&&sg.at!=null&&!shown&&!sg.ramp&&v.currentTime>=sg.at-1.4){sg.ramp=1;v.playbackRate=.75;v.classList.add('zin')}
+          if(!c.m&&!sg.replay&&sg.at!=null&&!shown&&v.currentTime>=sg.at){shown=true;if(goal){v.pause();reelHit();const rl=$('reel');if(rl){rl.classList.remove('shake2');void rl.offsetWidth;rl.classList.add('shake2')}setTimeout(()=>{if(alive()){v.classList.remove('zin');v.playbackRate=1;v.play().catch(()=>{})}},950)}const o2=$('cov');if(o2){o2.innerHTML=reelSB(sa,c.c)+(goal?`<div class="rgoal"><div class="flash"></div><div class="w1">${isG(who)?'TOOOR!':'TOR'}</div><div class="w2">${esc(who)} · ${sa[0]}:${sa[1]}</div>${c.sc?`<div class="w3">${esc(c.sc)}</div>`:''}</div>`:`<div class="rgoal c"><div class="w1">CHANCE ⭐</div></div>`)}}},alive);
       if(!alive())return;
     }
     $('reel')&&$('reel').classList.add('wipe');setTimeout(()=>$('reel')&&$('reel').classList.remove('wipe'),450);
   }
   v.pause();const pg=$('rpg');if(pg)pg.style.width='100%';
+  {const sc={};L.filter(c=>c.k=='goal'&&c.sc&&isG(c.s=='a'?r.g.a:r.g.h)).forEach(c=>sc[c.sc]=(sc[c.sc]||0)+1);const top=Object.entries(sc).sort((a,b)=>b[1]-a[1]).slice(0,3);
+   if(top.length){reelHit();await reelCard(`<div class="rint"><div class="flash"></div><div class="k2">TORSCHÜTZEN</div><div style="display:grid;gap:10px;margin-top:16px">${top.map(([n,k],j)=>`<div class="tsrow" style="animation-delay:${.2+j*.25}s"><span>${['🥇','🥈','🥉'][j]}</span><b>${esc(n)}</b><i>${k} ${k==1?'Tor':'Tore'}</i></div>`).join('')}</div></div>`,3200);if(!alive())return}}
+  reelMusic(false);
   await reelCard(`<div class="rint end">${BEAR(64)}<div class="k2">FINAL</div><div class="k1" style="font-size:clamp(40px,9vw,96px)">${r.h} : ${r.a}</div><div class="k3">${esc(r.g.h)} – ${esc(r.g.a)}</div><button class="btn red" data-a="rreplay" style="margin-top:14px">↻ Nochmals ansehen</button></div>`,10);
 }
 function playClip(i){reelStart(i)}
