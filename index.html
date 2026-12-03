@@ -282,7 +282,7 @@ input,select{min-height:48px;padding:10px 14px;border-radius:12px;border:1.5px s
 .sec,.scard{content-visibility:auto;contain-intrinsic-size:auto 420px}
 #wv{background:#000}
 .lrp{position:absolute;inset:0;z-index:4;background:#000;animation:lrpIn .45s cubic-bezier(.2,.9,.2,1)}.lrp.out{animation:lrpOut .45s forwards}
-.lrp video{width:100%;height:100%;object-fit:contain;display:block}
+.lrp video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;transition:opacity .1s}.lrp video.off{opacity:0}.lrp.prep{opacity:0;animation:none;pointer-events:none}
 .lrptag{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:#ff6600;color:#111;font:800 clamp(11px,1.6vw,14px)/1 Inter;letter-spacing:.18em;padding:9px 14px;border-radius:8px;box-shadow:0 8px 24px #0008}
 .lrptag .dot{width:8px;height:8px;border-radius:50%;background:#111;animation:blink 1s infinite}
 .lrpinfo{position:absolute;left:14px;bottom:14px;background:#000c;color:#fff;font-weight:800;padding:8px 12px;border-radius:10px;font-size:clamp(12px,1.8vw,15px)}
@@ -1459,22 +1459,23 @@ async function saveFilm(L,r,kind,vertical){
   $('sfgo').onclick=async()=>{try{if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file],title:'Grizzlys '+title});else{const a=document.createElement('a');a.href=url;a.download=name;a.click()}}catch(e){}}}
 /* ---------- Live-Wiederholung nach einem Tor ---------- */
 let LRP={tok:0};
-function liveReplayCheck(){return;if(!ST||ST.phase!='live'||!ST.rp||cam.stream)return;const rp=ST.rp;if(S.rpSeen===rp.id)return;S.rpSeen=rp.id;if(Math.abs(now()-(+rp.at||0))>60000)return;liveReplay(rp)}
+function liveReplayCheck(){if(!ST||ST.phase!='live'||!ST.rp||cam.stream)return;const rp=ST.rp;if(S.rpSeen===rp.id)return;S.rpSeen=rp.id;if(Math.abs(now()-(+rp.at||0))>60000)return;liveReplay(rp)}
+/* Live-Wiederholung: nur die 5 s vor dem Tor-Knopf in Zeitlupe, danach sofort zurück ins Live-Bild.
+   Alles wird zuerst komplett geladen und an die richtige Stelle gespult – erst dann erscheint die Wiederholung, darum stockt sie nicht.
+   Der Livestream läuft darunter weiter (mit Ton), damit er danach ohne Verzögerung wieder da ist. */
 async function liveReplay(rp){
-  const pl=$('pl');if(!pl||!rp.clip||!rp.clip.length)return;const tok=++LRP.tok,live=$('wv');
-  const segs=[];for(const u of rp.clip){const m=u.match(/-(\d+)-[a-z0-9]+\.(?:webm|mp4)$/i),t0=m?+m[1]:0,from=Math.max(0,rp.t-6-t0),to=rp.t+2-t0;if(to>0&&from<21)segs.push({u,from,to,at:rp.t-t0})}
-  if(!segs.length)segs.push({u:rp.clip[rp.clip.length-1],from:0,to:1e9,at:null});
-  const g0=segs.find(x=>x.at!=null&&x.at>=x.from&&x.at<=x.to+.5);if(g0)segs.push({u:g0.u,from:Math.max(0,g0.at-2.5),to:g0.at+.8,rate:.7,replay:1});
-  const srcs=await Promise.all(rp.clip.map(clipSrc));if(tok!==LRP.tok||!$('pl'))return;
-  let box=$('lrp');if(box)box.remove();box=document.createElement('div');box.id='lrp';box.className='lrp';
+  const pl=$('pl');if(!pl||!rp.clip||!rp.clip.length)return;const tok=++LRP.tok,alive=()=>tok===LRP.tok&&!!$('lrp')&&ST&&ST.phase=='live';
+  const P=cutWin({t:rp.t,clip:rp.clip},rp.t-5,rp.t+.3,.6);if(!P.length)return;
+  try{await Promise.all(P.map(async p=>{p.src=await clipSrc(p.u)}))}catch(e){return}if(tok!==LRP.tok||!$('pl')||!ST||ST.phase!='live')return;
+  let box=$('lrp');if(box)box.remove();box=document.createElement('div');box.id='lrp';box.className='lrp prep';
   const who=rp.s=='a'?(gameOf(ST.gid)||{}).a:(gameOf(ST.gid)||{}).h;
-  box.innerHTML=`<video playsinline preload="auto"></video><div class="lrpwipe"></div><div class="lrptag"><span class="dot"></span>WIEDERHOLUNG</div><div class="lrpinfo">⚽ ${esc(rp.x||'Tor')} · ${esc(rp.c||'')}</div><button class="lrpx" type="button"><span class="lg2">Zurück zu </span>Live ✕</button>`;
-  pl.appendChild(box);const v=box.querySelector('video');const liveMuted=live?live.muted:true;v.muted=liveMuted;if(live)live.muted=true;
-  const end=()=>{if(tok!==LRP.tok)return;LRP.tok++;box.classList.add('out');setTimeout(()=>box.remove(),450);const w=$('wv');if(w)w.muted=liveMuted};
+  box.innerHTML=`<video playsinline muted preload="auto"></video><video class="off" playsinline muted preload="auto"></video><div class="lrpwipe"></div><div class="lrptag"><span class="dot"></span>WIEDERHOLUNG · ZEITLUPE</div><div class="lrpinfo">⚽ ${esc(rp.x||'Tor')}${who?' · '+esc(who):''}</div><button class="lrpx" type="button"><span class="lg2">Zurück zu </span>Live ✕</button>`;
+  $('pl').appendChild(box);const E=[...box.querySelectorAll('video')];E.forEach(v=>{v.muted=true;v.setAttribute('playsinline','')});
+  const end=()=>{if(tok!==LRP.tok)return;LRP.tok++;E.forEach(v=>v.pause());box.classList.add('out');setTimeout(()=>box.remove(),450)};
   box.querySelector('.lrpx').onclick=e=>{e.stopPropagation();end()};
-  for(const sg of segs){if(tok!==LRP.tok)return;const src=srcs[rp.clip.indexOf(sg.u)]||sg.u;
-    if(sg.replay){const tg=box.querySelector('.lrptag');if(tg)tg.innerHTML='<span class="dot"></span>ZEITLUPE';box.classList.remove('wipe');void box.offsetWidth;box.classList.add('wipe')}
-    await playSeg(v,src,sg,null,()=>tok===LRP.tok)}
+  const ready=DP.prep(E[0],P[0]);await ready;if(tok!==LRP.tok)return;
+  box.classList.remove('prep');void box.offsetWidth;box.classList.add('wipe');
+  await runPieces(E,P,{ci:0,ready:Promise.resolve(),alive,show:(e)=>{E.forEach(x=>x.classList.toggle('off',x!==e))}});
   end();
 }
 /* Nur Geändertes neu zeichnen: Bilder (Logos) werden nicht jede Sekunde neu geladen und flackern nicht */
@@ -1737,7 +1738,7 @@ async function segFlush(){
     for(const x of parts){if(x.url){urls.push(x.url);continue}const name=(ST&&ST.key||'clip').replace(/[^a-z0-9-]/gi,'').toLowerCase().slice(0,40)+'-'+Math.round(x.t0)+'-'+now().toString(36)+(/mp4/.test(x.blob.type)?'.mp4':'.webm');
       const {error}=await sb.storage.from('clips').upload(name,x.blob,{contentType:/mp4/.test(x.blob.type)?'video/mp4':'video/webm',upsert:true});if(!error){x.url=sb.storage.from('clips').getPublicUrl(name).data.publicUrl;urls.push(x.url)}}
     if(urls.length){w.ev.clip=urls;saveGame(false);
-      if(false){ST.rp={id:'rp'+now().toString(36),t:w.t,clip:urls,x:w.ev.x,s:w.ev.s,c:w.ev.c,at:now()};broadcast()}}
+      if(w.ev.k=='goal'&&ST&&ST.phase=='live'){ST.rp={id:'rp'+now().toString(36),t:w.t,clip:urls,x:w.ev.x,s:w.ev.s,c:w.ev.c,at:now()};broadcast()}}
     done.push(w);
   }
   seg.want=seg.want.filter(w=>!done.includes(w));
@@ -2134,7 +2135,7 @@ const DP={
  run(e,p,tick,alive){return new Promise(res=>{e.playbackRate=p.rate||1;const go=()=>e.play().catch(()=>{e.muted=true;e.play().catch(()=>{})});go();
    let last=-1,moved=performance.now(),T=performance.now(),pz=0;const lim=Math.min(60,(p.to-p.from))/(p.rate||1)*1000+5000;
    const st=()=>{if(!alive()){e.pause();return res()}
-     if(RL.paused){pz=pz||performance.now();return requestAnimationFrame(st)}if(pz){const d=performance.now()-pz;T+=d;moved+=d;pz=0;go()}
+     if(RL.paused&&RL.E&&RL.E.includes(e)){pz=pz||performance.now();return requestAnimationFrame(st)}if(pz){const d=performance.now()-pz;T+=d;moved+=d;pz=0;go()}
      const ct=e.currentTime;if(ct!==last){last=ct;moved=performance.now()}tick&&tick(ct);
      if(ct>=p.to-.03||e.ended||performance.now()-moved>2500||performance.now()-T>lim){e.pause();return res()}
      requestAnimationFrame(st)};requestAnimationFrame(st)})}};
