@@ -2094,9 +2094,10 @@ function clipSegs(c){
   if(!c.clip||!c.clip.length)return[];const t=+c.t||0;let P;
   if(c.m=='start')P=cutWin(c,t-10,t+4,1);
   else if(c.m=='end')P=cutWin(c,t,t+20,1);
-  else{const ai=aiGet(c),s0=ai&&ai.start!=null?ai.start:t-10,pk=ai&&ai.peak!=null?ai.peak:t-2.5,fz=ai&&ai.frozen||[];
-    P=cutWin(c,s0,t+4,1,fz);const r1=Math.min(t+.5,pk+1.5),r0=Math.max(t-7,r1-5);
-    P=P.concat(cutWin(c,r0,r1,.6,fz).map(x=>({...x,replay:1})))}
+  else{/* immer volle 10 s davor bis 4 s danach – die KI bestimmt nur, wo die Zeitlupe sitzt (Moment des Schusses) */
+    const ai=aiGet(c),pk=ai&&ai.peak!=null&&ai.peak>=t-8&&ai.peak<=t+.5?ai.peak:t-2;
+    P=cutWin(c,t-10,t+4,1);const r1=Math.min(t+.5,pk+1.5),r0=r1-5;
+    P=P.concat(cutWin(c,r0,r1,.6).map(x=>({...x,replay:1})))}
   if(!P.length&&c.clip.length)P=[{u:c.clip[c.clip.length-1],from:0,to:c.m=='end'?20:1e9,rate:1,at:null}];
   return P}
 /* KI-Analyse: Bewegung pro Bild messen (kleines 64×36-Abbild, Helligkeitsunterschied zum vorherigen Bild) */
