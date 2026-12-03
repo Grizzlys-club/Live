@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#161616">
 <title>Grizzlys Live</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preconnect" href="https://gahwuwqpoddatgzcrprh.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="preconnect" href="https://grizzlys-live-xxu8zahs.livekit.cloud" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" href="logo.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -276,6 +276,9 @@ input,select{min-height:48px;padding:10px 14px;border-radius:12px;border:1.5px s
 @container (max-height:300px){.v2 .gl span:nth-child(n+3){display:none}.v2 .names{display:none}.v2 .chips span{padding:4px 9px;font-size:10px}.adv .tag{transform:scale(.8);transform-origin:0 0}}
 .cdel{margin-left:auto;background:none;border:0;color:#ff8a3d;cursor:pointer;font-size:13px;padding:0 4px;opacity:.7}.cdel:hover{opacity:1}#chat li{display:flex;gap:8px;align-items:baseline}
 .sndh{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);z-index:6;background:#ff6600;color:#111;border:0;border-radius:999px;padding:11px 18px;font:800 14px/1 Inter;box-shadow:0 10px 30px #0008;cursor:pointer;animation:rUp .4s}
+@media (max-width:760px),(prefers-reduced-motion:reduce){*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
+.sec,.scard{content-visibility:auto;contain-intrinsic-size:auto 420px}
+#wv{background:#000}
 </style>
 </head>
 <body>
@@ -1060,7 +1063,7 @@ function sendChat(t){
   else{seen.add(id);chat.push({nick:S.name,t,me:true});paintChat()}
 }
 function burst(e){const f=$('fl');if(!f)return;const b=document.createElement('b');b.textContent=e;b.style.left=Math.random()*30+'px';f.appendChild(b);setTimeout(()=>b.remove(),2200)}
-function attach(v){if(!v)return;if(cam.stream){v.srcObject=cam.stream}else if(cam.url){v.srcObject=null;v.src=cam.url;v.loop=true}else if(v.id=='wv'&&remote.ms){v.srcObject=remote.ms}else return;if(v.id!='wv'||cam.stream||cam.url){v.muted=true;v.play().catch(()=>{});return}
+function attach(v){if(!v)return;if(cam.stream){v.srcObject=cam.stream}else if(cam.url){v.srcObject=null;v.src=cam.url;v.loop=true}else if(v.id=='wv'&&remote.ms){if(remote.vt&&!(v.srcObject&&v.srcObject.getVideoTracks().length)){try{const old=remote.ms;remote.vt.attach(v);old&&old!==v.srcObject&&old.getAudioTracks().forEach(t=>v.srcObject.addTrack(t));remote.ms=v.srcObject}catch(e){v.srcObject=remote.ms}}else if(v.srcObject!==remote.ms)v.srcObject=remote.ms}else return;if(v.id!='wv'||cam.stream||cam.url){v.muted=true;v.play().catch(()=>{});return}
   /* Zuschauer: Ton automatisch an. Blockiert der Browser das, läuft das Bild stumm weiter und ein Knopf «Ton an» erscheint. */
   v.muted=!!S.userMuted;v.play().then(()=>soundHint(false)).catch(()=>{v.muted=true;v.play().catch(()=>{});soundHint(true)})}
 function soundHint(show){const pl=$('pl');if(!pl)return;let h=$('sndh');if(!show){if(h)h.remove();syncMuteBtn();return}
@@ -1076,7 +1079,7 @@ async function startCam(){
   if(cam.stream){cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null}
   try{
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw 0;
-    cam.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:cam.facing},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:true}).catch(()=>navigator.mediaDevices.getUserMedia({video:true}));
+    cam.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:cam.facing},width:{ideal:1920},height:{ideal:1080},aspectRatio:{ideal:16/9},frameRate:{ideal:30,max:30}},audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:true}}).catch(()=>navigator.mediaDevices.getUserMedia({video:true}));
   }catch(e){cam.err='blocked'}
   attach($('cv'));attach($('wv'));$('cv').hidden=!(cam.stream||cam.url);renderCamMsg();
 }
@@ -1181,8 +1184,8 @@ function loadLK(){if(window.LivekitClient)return Promise.resolve(window.LivekitC
   LK=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js';sc.onload=()=>window.LivekitClient?res(window.LivekitClient):rej(new Error('LiveKit'));sc.onerror=()=>{LK=null;rej(new Error('LiveKit konnte nicht geladen werden'))};document.head.appendChild(sc)});return LK}
 async function lkPublish(){
   const L=await loadLK(),tk=await cfApi('/lk/token','POST',{publish:true});
-  const room=new L.Room({dynacast:true});await room.connect(tk.url,tk.token);
-  for(const tr of cam.stream.getTracks())await room.localParticipant.publishTrack(tr,tr.kind=='video'?{source:L.Track.Source.Camera,simulcast:true,videoCodec:'h264',degradationPreference:'maintain-resolution',videoEncoding:{maxBitrate:2500000,maxFramerate:30},videoSimulcastLayers:[L.VideoPresets.h360,L.VideoPresets.h720]}:{source:L.Track.Source.Microphone,audioPreset:L.AudioPresets.music});
+  const room=new L.Room({dynacast:true,disconnectOnPageLeave:true});await room.connect(tk.url,tk.token,{autoSubscribe:false});
+  for(const tr of cam.stream.getTracks())await room.localParticipant.publishTrack((tr.kind=='video'&&('contentHint' in tr)&&(tr.contentHint='motion'),tr),tr.kind=='video'?{source:L.Track.Source.Camera,simulcast:true,videoCodec:'h264',degradationPreference:'balanced',videoEncoding:{maxBitrate:3000000,maxFramerate:30,priority:'high'},videoSimulcastLayers:[new L.VideoPreset(640,360,500000,30),new L.VideoPreset(1280,720,1500000,30)]}:{source:L.Track.Source.Microphone,audioPreset:L.AudioPresets.music});
   pub.room=room;pub.busy=false;
   room.on(L.RoomEvent.Disconnected,()=>{if(pub&&pub.room===room){pub=null;toast('Video-Verbindung unterbrochen. Es wird neu verbunden …')}});
   await sb.from('live_state').upsert({id:'video',state:{on:true,lk:1,s:'lk-'+now().toString(36),t:[],gid:ST?ST.gid:'',sentAt:now()},updated_at:new Date().toISOString()});
@@ -1190,8 +1193,11 @@ async function lkPublish(){
 }
 async function lkPull(v){
   const L=await loadLK(),tk=await cfApi('/lk/token','POST',{publish:false});
-  const room=new L.Room({adaptiveStream:false,dynacast:false});remote.room=room;const ms=new MediaStream();remote.ms=ms;
-  room.on(L.RoomEvent.TrackSubscribed,(track,pubn)=>{try{pubn.setVideoQuality&&pubn.setVideoQuality(L.VideoQuality.HIGH)}catch(e){}ms.addTrack(track.mediaStreamTrack);const w=$('wv');if(w){w.srcObject=ms;w.play().catch(()=>{})}});
+  const room=new L.Room({adaptiveStream:{pixelDensity:'screen',pauseVideoInBackground:true},dynacast:true});remote.room=room;const ms=new MediaStream();remote.ms=ms;
+  room.on(L.RoomEvent.TrackSubscribed,(track,pubn)=>{const w=$('wv');
+    if(track.kind=='video'&&w){remote.vt=track;track.attach(w);remote.ms=w.srcObject||ms;try{const r=track.receiver;if(r&&'playoutDelayHint' in r)r.playoutDelayHint=.15}catch(e){}}
+    else{ms.addTrack(track.mediaStreamTrack);if(w&&w.srcObject&&w.srcObject!==ms){try{w.srcObject.addTrack(track.mediaStreamTrack)}catch(e){}}else if(w){w.srcObject=ms}}
+    if(w)attach(w)});
   room.on(L.RoomEvent.TrackUnsubscribed,track=>{try{ms.removeTrack(track.mediaStreamTrack)}catch(e){}});
   await room.connect(tk.url,tk.token);
 }
@@ -1578,7 +1584,7 @@ async function reelStart(i){
     const cnt=$('rcnt');if(cnt)cnt.textContent=(i+1)+'/'+L.length;
     const goal=c.k=='goal',sc=c._b,sa=c._a,who=goal?(c.s=='a'?r.g.a:r.g.h):'';
     await reelCard(`<div class="rtitle ${goal?'g':'c'}"><div class="n">${goal?'TOR':'CHANCE'}</div><div class="d">${esc(c.c||'')}${goal?' · '+esc(who):''}</div></div>`,1100);if(!alive())return;
-    const segs=clipSegs(c);
+    const segs=clipSegs(c);if(L[i+1])L[i+1].clip.forEach(u=>clipSrc(u));if(L[i+2])L[i+2].clip.forEach(u=>clipSrc(u));
     for(const sg of segs){
       const src=await clipSrc(sg.u);if(!alive())return;
       await new Promise(res=>{
