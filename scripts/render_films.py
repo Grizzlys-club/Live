@@ -226,7 +226,20 @@ class R:
         else:
             vf.append("drawtext=fontfile='%s':textfile='%s':fontsize=%d:fontcolor=white:x=%d:y=%d-text_h/2" % (FI, txt(sc_a if slow else sc_b), fs, sx + int(22 * k), sy + sh // 2))
         if clock:
-            vf.append("drawtext=fontfile='%s':textfile='%s':fontsize=%d:fontcolor=black:x=%d-text_w/2:y=%d-text_h/2" % (FI, txt(clock), int(26 * k), sx + sw + int(55 * k), sy + sh // 2))
+            # Spieluhr läuft im Film mit: Uhr beim Knopf + vergangene Spielzeit (in der Zeitlupe entsprechend langsamer)
+            base = ev.get('ck')
+            if base is None:
+                m = re.match(r'(\d+):(\d+)', str(clock))
+                base = int(m.group(1)) * 60 + int(m.group(2)) if m else None
+            if base is not None and ev.get('m') != 'end':
+                run = ev.get('cr') is not False
+                off = float(base) + ((pc['g0'] - float(ev.get('t') or 0)) if run else 0)
+                rr = rate if run else 0
+                expr = 'max(0,floor(%.3f+t*%.3f))' % (off, rr)
+                clk = '%%{eif:floor(%s/60):d:2}:%%{eif:mod(%s,60):d:2}' % (expr, expr)
+            else:
+                clk = clock
+            vf.append("drawtext=fontfile='%s':textfile='%s':fontsize=%d:fontcolor=black:x=%d-text_w/2:y=%d-text_h/2" % (FI, txt(clk), int(26 * k), sx + sw + int(55 * k), sy + sh // 2))
         if slow:
             tag = 'DER ABSCHLUSS · ZEITLUPE' if ev.get('k') == 'goal' else 'DIE CHANCE · ZEITLUPE'
             vf.append("drawtext=fontfile='%s':textfile='%s':fontsize=%d:fontcolor=black:box=1:boxcolor=%s@1:boxborderw=%d:x=w-text_w-%d:y=%d" % (FI, txt(tag), int(24 * k), ORANGE, int(14 * k), int(54 * k), int(48 * k)))
@@ -359,8 +372,8 @@ def render(row, kind, local, dst):
 
 
 def ev_hash(row):
-    keep = [{k: e.get(k) for k in ('t', 'k', 'm', 's', 'sc', 'c', 'clip')} for e in (row.get('events') or []) if e.get('k') in ('goal', 'chance') or e.get('m')]
-    s = json.dumps(['v4', row.get('home'), row.get('away'), row.get('h'), row.get('a'), keep], sort_keys=True)
+    keep = [{k: e.get(k) for k in ('t', 'k', 'm', 's', 'sc', 'c', 'ck', 'cr', 'clip')} for e in (row.get('events') or []) if e.get('k') in ('goal', 'chance') or e.get('m')]
+    s = json.dumps(['v5', row.get('home'), row.get('away'), row.get('h'), row.get('a'), keep], sort_keys=True)
     return hashlib.sha1(s.encode()).hexdigest()[:10]
 
 

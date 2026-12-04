@@ -1874,7 +1874,7 @@ function finishCut(){unpublish();const wait=seg.want.some(w=>w.ev.m=='end')?9000
 function addReplay(src){const g=gameOf(ST.gid);S.replays.unshift({id:'r'+now(),key:ST.key,g:{h:g.h,a:g.a,lg:g.lg},mode:ST.mode,h:ST.h,a:ST.a,date:new Date().toLocaleDateString('de-CH'),dur:Math.max(30,Math.floor(sSec())),ev:[...ST.ev].reverse().filter(e=>e.k!='info'||e.m),src})}
 
 /* ---------- Aktionen ---------- */
-function addEv(k,x,s){ST.ev.unshift({t:Math.round(sSec()*10)/10,c:mmss(clock()),p:ST.per,k,x:String(x).slice(0,80),s});ST.rev=(ST.rev||0)+1}
+function addEv(k,x,s){ST.ev.unshift({t:Math.round(sSec()*10)/10,c:mmss(clock()),ck:Math.round(clock()*10)/10,cr:!!ST.run,p:ST.per,k,x:String(x).slice(0,80),s});ST.rev=(ST.rev||0)+1}
 function setRun(b){ST.el=clock();ST.at=now();ST.run=b}
 function setPhase(p){ST.phase=p;broadcast();renderCamBar();paintCam();rerender()}
 function act(a,el){
@@ -2182,6 +2182,8 @@ async function runPieces(E,P,o){let ci=o.ci||0,ready=o.ready||(P[0]?(async()=>{P
     await run;ci=1-ci}
   return ci}
 function reelCard(html,ms){return new Promise(res=>{const o=$('cov');if(!o)return res();o.innerHTML=html;o.className='cov card-on';setTimeout(res,ms)})}
+/* Spieluhr zu einem Zeitpunkt der Aufnahme: Uhr beim Knopf + vergangene Zeit (nur wenn die Uhr lief) */
+function evClock(c,g){if(!c||c.c==null)return'';let b=c.ck!=null?+c.ck:(()=>{const m=String(c.c).match(/(\d+):(\d+)/);return m?+m[1]*60+ +m[2]:null})();if(b==null)return c.c||'';const s=Math.max(0,Math.floor(b+(c.cr===false||g==null?0:g-(+c.t||0))));return mmss(s)}
 function reelSB(sc,live){const r={g:RL.g||S.reelR.g};return`<div class="sb rsb"><div>${isG(r.g.h)?BEAR(18):''}${esc(ab(r.g.h,r.g.a))}</div><div class="s">${sc[0]} : ${sc[1]}</div><div>${isG(r.g.a)?BEAR(18):''}${esc(ab(r.g.a,r.g.h))}</div>${live?`<div class="t">${esc(live)}</div>`:''}</div><div class="bug">${BEAR(26)}</div>`}
 async function reelStart(i){
   const tok=++RL.tok,L=S.clipList||[],r=S.reelR,v=$('cvp'),v2=$('cvp2');if(!v||!v2||!L.length)return;const E=[v,v2];RL.E=E;
@@ -2209,7 +2211,7 @@ async function reelStart(i){
     RL.ci=await runPieces(E,P,{ci,ready,alive,
       show:(e,p)=>{E.forEach(x=>x.classList.toggle('off',x!==e));RL.el=e;const o=$('cov');o.className='cov';
         if(p.replay!==curRep){const first=curRep===null&&!p.replay;curRep=p.replay;o.innerHTML=reelSB(p.replay||shown?sa:sc,c.c)+(p.replay?'<div class="rtag">'+(goal?'DER ABSCHLUSS':'DIE CHANCE')+' · ZEITLUPE</div>':first&&S.rtab=='hl'&&!c.m?`<div class="rtag" id="rlbl">${goal?'⚽ TOR':'⭐ CHANCE'}${c.c?' · '+esc(c.c):''}</div>`:'');if(first)setTimeout(()=>{const l=$('rlbl');if(l)l.remove()},2500)}},
-      tick:(e,p,ct)=>{const pg=$('rpg');if(pg)pg.style.width=Math.min(100,((i+Math.min(1,(doneT+(ct-p.from)/(p.rate||1))/Math.max(1,tot)))/L.length)*100)+'%';
+      tick:(e,p,ct)=>{if(p.g0!=null&&!c.m){const tt=document.querySelector('#cov .rsb .t');if(tt){const v=evClock(c,p.g0+(ct-p.from));if(tt.textContent!==v)tt.textContent=v}}const pg=$('rpg');if(pg)pg.style.width=Math.min(100,((i+Math.min(1,(doneT+(ct-p.from)/(p.rate||1))/Math.max(1,tot)))/L.length)*100)+'%';
         if(ct>=p.to-.04)doneT+=(Math.min(p.to,60)-p.from)/(p.rate||1);
         if(!c.m&&!p.replay&&p.at!=null&&!shown&&ct>=p.at){shown=true;if(goal)reelHit();
           const o2=$('cov');if(o2)o2.innerHTML=reelSB(sa,c.c)+(goal?`<div class="rgoal"><div class="flash"></div><div class="w1">${isG(who)?'TOOOR!':'TOR'}</div><div class="w2">${esc(who)} · ${sa[0]}:${sa[1]}</div>${c.sc?`<div class="w3">${esc(c.sc)}</div>`:''}</div>`:`<div class="rgoal c"><div class="w1">CHANCE ⭐</div></div>`)}}});
