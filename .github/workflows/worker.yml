@@ -20,6 +20,7 @@ jobs:
       LK_URL: ${{ secrets.LK_URL }}
       LK_API_KEY: ${{ secrets.LK_API_KEY }}
       LK_API_SECRET: ${{ secrets.LK_API_SECRET }}
+      SB_SERVICE: ${{ secrets.SUPABASE_SERVICE_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -72,6 +73,7 @@ jobs:
             printf '%s' "$LK_API_SECRET" | $W secret put LK_API_SECRET
             LK=1
           fi
+          if [ -n "$SB_SERVICE" ]; then printf '%s' "$SB_SERVICE" | $W secret put SB_SERVICE; fi
           VPUB=$(node -e "try{process.stdout.write(require('../config.json').vapid||'')}catch(e){}")
           if [ -z "$VPUB" ]; then
             KEYS=$(node ../scripts/gen-vapid.mjs)

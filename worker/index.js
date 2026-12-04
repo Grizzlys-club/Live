@@ -59,6 +59,7 @@ async function sfu(env, path, method, body) {
   });
   return { status: r.status, data: await r.json().catch(() => ({})) };
 }
+function safeEq(a, b) { let d = a.length ^ b.length; for (let i = 0; i < Math.min(a.length, b.length); i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
 const okKey = k => /^[a-z0-9-]{8,80}\.(webm|mp4)$/.test(k);
 
 export default {
@@ -84,6 +85,31 @@ export default {
         }
         hd.set('content-length', String(obj.size));
         return new Response(obj.body, { headers: hd });
+      }
+
+      // Push «Film ist fertig» – nur der Film-Server (weist sich mit dem geheimen Supabase-Schlüssel aus)
+      if (p === '/push/film' && req.method === 'POST') {
+        const auth = req.headers.get('authorization') || '';
+        if (!env.SB_SERVICE || auth.length !== ('Bearer ' + env.SB_SERVICE).length || !safeEq(auth, 'Bearer ' + env.SB_SERVICE)) return json({ error: 'nicht erlaubt' }, 403, h);
+        if (!env.VAPID_PRIVATE || !env.VAPID_PUBLIC) return json({ sent: 0, error: 'Push ist nicht eingerichtet' }, 200, h);
+        const b = await req.json().catch(() => ({}));
+        const sh = { apikey: env.SB_SERVICE };
+        if (!env.SB_SERVICE.startsWith('sb_')) sh.authorization = 'Bearer ' + env.SB_SERVICE;
+        let r = await fetch(env.SUPABASE_URL + '/rest/v1/push_subs?select=endpoint,p256dh,auth,teams,user_id', { headers: sh });
+        if (!r.ok) r = await fetch(env.SUPABASE_URL + '/rest/v1/push_subs?select=endpoint,p256dh,auth,user_id', { headers: sh });
+        if (!r.ok) return json({ sent: 0, error: 'Abos nicht lesbar' }, 200, h);
+        let subs = await r.json();
+        if (b.admins) {
+          const ar = await fetch(env.SUPABASE_URL + '/rest/v1/admins?select=user_id', { headers: sh });
+          const ad = ar.ok ? (await ar.json()).map(x => x.user_id) : [];
+          subs = subs.filter(s => ad.includes(s.user_id));
+        }
+        const team = String(b.team || '').slice(0, 60);
+        subs = subs.filter(s => !team || !Array.isArray(s.teams) || !s.teams.length || s.teams.includes(team));
+        const msg = JSON.stringify({ title: String(b.title || '🎬 Highlights sind da!').slice(0, 80), body: String(b.body || '').slice(0, 200), url: String(b.url || '').slice(0, 300), tag: String(b.tag || 'grizzlys-film').slice(0, 60) });
+        let ok = 0;
+        await Promise.all(subs.map(async s => { try { const st = await sendPush(s, msg, env); if (st >= 200 && st < 300) ok++; } catch (e) {} }));
+        return json({ sent: ok, total: subs.length }, 200, h);
       }
 
       const user = await getUser(req, env);
