@@ -8,6 +8,10 @@ on:
   schedule:
     - cron: '*/20 * * * *'
   workflow_dispatch:
+    inputs:
+      minutes:
+        description: 'Wie lange nach Spielen schauen (Minuten)'
+        default: '18'
 
 permissions:
   contents: read
@@ -34,7 +38,7 @@ jobs:
         env:
           SUPABASE_URL: https://gahwuwqpoddatgzcrprh.supabase.co
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-        run: python3 scripts/render_films.py --loop 18
+        run: python3 scripts/render_films.py --loop ${{ github.event.inputs.minutes || '18' }}
       - name: Wach bleiben, solange heute gestreamt wird
         if: always()
         env:
