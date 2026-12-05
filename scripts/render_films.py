@@ -555,9 +555,15 @@ def process(row):
                 log('  Clip fehlt:', clip_name(u), e)
         log('  %d von %d Clips geladen' % (len(local), len(urls)))
         old = row.get('films') or {}
+        if old.get('hl') and len(local) < len(urls):
+            log('  Clips fehlen – die bisherigen Filme bleiben unverändert.')
+            req('PATCH', '/rest/v1/games_played?key=eq.' + urllib.parse.quote(row['key']), body={'films': {**old, 'keep': True}}, headers={'prefer': 'return=minimal'})
+            return
         films = {'h': hsh, 'at': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}
         if old.get('pushed'):
             films['pushed'] = True
+        if old.get('raw_gone'):
+            films['raw_gone'] = True
         safe = re.sub(r'[^a-z0-9-]', '', row['key'].lower())[:50]
         for kind in ('hl', 'sum', 'vt'):
             dst = os.path.join(TMP, '%s.mp4' % kind)
@@ -686,6 +692,8 @@ def todo():
         if (datetime.datetime.now(datetime.timezone.utc) - end).total_seconds() < 75:
             continue  # die letzten Clips sind evtl. noch im Upload
         f = r.get('films') or {}
+        if f.get('raw_gone') or f.get('expired') or f.get('keep'):
+            continue  # Roh-Clips weg: fertige Filme bleiben unverändert
         if f.get('h') != ev_hash(r) and not (f.get('fail') == ev_hash(r) and f.get('n', 0) >= 2):
             out.append(r)
     return out
