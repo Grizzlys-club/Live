@@ -1,0 +1,56 @@
+name: Diagnose Filmqualitaet
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  q:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Filme und Clips pruefen
+        env:
+          U: https://gahwuwqpoddatgzcrprh.supabase.co
+          K: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          python3 - <<'P'
+          import os,json,urllib.request,subprocess,re,urllib.parse
+          U=os.environ['U'];K=os.environ['K'];h={'apikey':K}
+          if not K.startswith('sb_'): h['authorization']='Bearer '+K
+          def g(p): return json.loads(urllib.request.urlopen(urllib.request.Request(U+p,headers=h),timeout=60).read())
+          def dl(name,dst):
+              open(dst,'wb').write(urllib.request.urlopen(urllib.request.Request(U+'/storage/v1/object/clips/'+urllib.parse.quote(name),headers=h),timeout=300).read())
+          def stats(p,label):
+              q=subprocess.run(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height,avg_frame_rate,r_frame_rate,bit_rate:format=duration,size','-of','json',p],capture_output=True,text=True).stdout
+              j=json.loads(q);s=j['streams'][0];f=j['format']
+              ts=[float(x) for x in subprocess.run(['ffprobe','-v','error','-select_streams','v:0','-show_entries','packet=pts_time','-of','csv=p=0',p],capture_output=True,text=True).stdout.split() if re.match(r'^[\d.]+$',x)]
+              ts.sort();d=[b-a for a,b in zip(ts,ts[1:])]
+              big=sum(1 for x in d if x>0.05)
+              fz=subprocess.run(['ffmpeg','-hide_banner','-i',p,'-vf','freezedetect=n=0.002:d=0.15','-map','0:v','-f','null','-'],capture_output=True,text=True).stderr
+              nfz=len(re.findall('freeze_start',fz));fzd=sum(float(x) for x in re.findall(r'freeze_duration: ([\d.]+)',fz))
+              dup=subprocess.run(['ffmpeg','-hide_banner','-i',p,'-vf','mpdecimate,showinfo','-map','0:v','-f','null','-'],capture_output=True,text=True).stderr
+              kept=len(re.findall('showinfo.*n:',dup))
+              print(label,'| %sx%s'%(s['width'],s['height']),'| fps',s['avg_frame_rate'],'| dauer %.1f'%float(f['duration']),'| MB %.1f'%(int(f['size'])/1048576),'| kbit',int(int(f['size'])*8/float(f['duration'])/1000),'| frames',len(ts),'| echte neue Bilder',kept,'(%.0f%%)'%(100*kept/max(1,len(ts))),'| luecken>50ms',big,'| standbilder',nfz,'gesamt %.1fs'%fzd)
+          rows=g('/rest/v1/games_played?select=key,home,away,h,a,ended_at,films,events&order=created_at.desc&limit=6')
+          for r in rows:
+              f=r.get('films') or {}
+              print('SPIEL',r['key'],r['home'],'-',r['away'],r['h'],':',r['a'],'| ende',r['ended_at'],'| filme',[k for k in ('hl','sum','vt') if f.get(k)],'| raw_gone',f.get('raw_gone'),'| err',f.get('err'))
+          done=0
+          for r in rows:
+              f=r.get('films') or {}
+              if f.get('hl') and done<2:
+                  dl(f['hl'],'/tmp/hl.mp4');stats('/tmp/hl.mp4','  HL '+r['key'])
+                  if f.get('sum'): dl(f['sum'],'/tmp/sum.mp4');stats('/tmp/sum.mp4','  SUM '+r['key'])
+                  done+=1
+          # Roh-Clips eines Spiels pruefen (Aufnahme vom Handy)
+          for r in rows:
+              urls=[u for e in (r.get('events') or []) for u in (e.get('clip') or [])]
+              if urls and not (r.get('films') or {}).get('raw_gone'):
+                  for u in sorted(set(urls))[:3]:
+                      n=re.search(r'/clips/([^?]+)',u).group(1)
+                      try: dl(n,'/tmp/raw.mp4');stats('/tmp/raw.mp4','  ROH '+n[-30:])
+                      except Exception as e: print('  ROH fehlt',n[-30:],e)
+                  break
+          P
