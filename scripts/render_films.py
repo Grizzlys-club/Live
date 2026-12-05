@@ -237,12 +237,18 @@ class R:
         if slow:  # langsamer Zoom auf den Abschluss
             zoom = ",zoompan=z='min(1.16,1+0.0022*(on+%d))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=%dx%d:fps=30,vignette=PI/5" % (s.zf, bw, bh)
             s.zf += int(length * 30)
-        src = "[0:v]fps=30,setpts=(PTS-STARTPTS)/%s" % rate
+        # Flüssig wie im TV: doppelte Handy-Bilder entfernen, dann neue Zwischenbilder berechnen
+        # (Zeitlupe: echte Bewegungs-Interpolation, Echtzeit: weiche Überblendung). Dazu etwas mehr Kontrast, Farbe und Schärfe.
+        smooth = ("mpdecimate=hi=768:lo=320:frac=0.5,minterpolate=fps=30:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1" if slow
+                  else "mpdecimate=hi=768:lo=320:frac=0.5,framerate=fps=30")
+        look = "eq=contrast=1.05:saturation=1.12,unsharp=5:5:0.55:5:5:0"
+        src = "[0:v]setpts=(PTS-STARTPTS)/%s" % rate
         if s.vert:
-            chain = ("%s,split[s1][s2];[s1]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,boxblur=24:2,eq=brightness=-0.18[bg];"
-                     "[s2]scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2:color=black%s[fg];[bg][fg]overlay=0:%d" % (src, W, H, W, H, bw, bh, bw, bh, zoom, by))
+            chain = ("%s,scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2:color=black,%s,%s,fps=30,split[s1][s2];"
+                     "[s1]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,boxblur=24:2,eq=brightness=-0.18[bg];"
+                     "[s2]null%s[fg];[bg][fg]overlay=0:%d" % (src, bw, bh, bw, bh, smooth, look, W, H, W, H, zoom, by))
         else:
-            chain = "%s,scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2:color=black%s" % (src, W, H, W, H, zoom)
+            chain = "%s,scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2:color=black,%s,%s,fps=30%s" % (src, W, H, W, H, smooth, look, zoom)
         vf = []
         if flash:
             vf.append("fade=t=in:st=0:d=0.28:color=white")
@@ -332,7 +338,7 @@ def windows(e, kind):
         return (0, 12), None
     goal = e.get('k') == 'goal'
     if kind in ('hl', 'vt'):
-        return ((-6, 3), (-3, 1)) if goal else ((-6, 0), None)
+        return ((-5, 2.5), (-2.5, 1)) if goal else ((-4, 0), None)
     return ((-8, 7), (-3, 3)) if goal else ((-6, 2), None)
 
 
@@ -356,6 +362,11 @@ def top_scorers(evs, home, away):
 def render(row, kind, local, dst):
     """kind: sum = Zusammenfassung, hl = Highlight-Film (16:9), vt = Highlight-Film im Hochformat (9:16)"""
     evs = plan(row, 'hl' if kind == 'vt' else kind)
+    if kind in ('hl', 'vt'):
+        ch = [e for e in evs if e.get('k') == 'chance']
+        if len(ch) > 4:
+            keep = {id(ch[round(i * (len(ch) - 1) / 3)]) for i in range(4)}
+            evs = [e for e in evs if e.get('k') != 'chance' or id(e) in keep]
     if not evs:
         return None
     total = 3.2 + sum(scene_secs(e, kind) for e in evs) + 4
@@ -475,7 +486,7 @@ def post_text(row):
 
 def ev_hash(row):
     keep = [{k: e.get(k) for k in ('t', 'k', 'm', 's', 'sc', 'c', 'ck', 'cr', 'clip')} for e in (row.get('events') or []) if e.get('k') in ('goal', 'chance') or e.get('m')]
-    s = json.dumps(['v7', row.get('home'), row.get('away'), row.get('h'), row.get('a'), keep], sort_keys=True)
+    s = json.dumps(['v8', row.get('home'), row.get('away'), row.get('h'), row.get('a'), keep], sort_keys=True)
     return hashlib.sha1(s.encode()).hexdigest()[:10]
 
 
