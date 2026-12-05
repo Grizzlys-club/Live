@@ -2114,7 +2114,7 @@ function clipSegs(c){
   else{/* Zusammenfassung: Tor 8 s vor bis 7 s nach + Zeitlupe 3 s vor bis 3 s nach; Chance ohne Zeitlupe.
           Highlight-Film: Tor 6 s vor bis 3 s nach + Zeitlupe 3 s vor bis 1 s nach; Chance 6 s vor bis zum Knopf. */
     const hl=S.rtab=='hl',goal=c.k=='goal';
-    P=cutWin(c,t-(hl?6:8),t+(hl?(goal?3:0):7),1);
+    P=cutWin(c,t-(hl||!goal?6:8),t+(hl?(goal?3:0):goal?7:2),1);
     if(goal)P=P.concat(cutWin(c,t-3,t+(hl?1:3),.7).map(x=>({...x,replay:1})))}
   if(!P.length&&c.clip.length)P=[{u:c.clip[c.clip.length-1],from:0,to:c.m=='end'?12:1e9,rate:1,at:null}];
   return P}

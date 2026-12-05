@@ -316,7 +316,7 @@ class R:
         # alles zusammen neu kodieren: gleichmässig 30 Bilder/s, Ton ohne Lücken -> läuft überall flüssig (auch in Fotos)
         ff(['-f', 'concat', '-safe', '0', '-i', lst,
             '-vf', 'fps=30,setpts=N/30/TB,format=yuv420p', '-af', 'aresample=async=1000:first_pts=0,apad',
-            '-c:v', 'libx264', '-preset', 'veryfast', '-profile:v', 'high', '-level', '4.2', '-pix_fmt', 'yuv420p',
+            '-c:v', 'libx264', '-preset', 'medium', '-profile:v', 'high', '-level', '4.2', '-pix_fmt', 'yuv420p',
             '-b:v', '%dk' % s.vb, '-maxrate', '%dk' % int(s.vb * 1.4), '-bufsize', '%dk' % int(s.vb * 2), '-g', '60', '-r', '30',
             '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-ac', '2', '-shortest', '-movflags', '+faststart', dst])
 
@@ -333,7 +333,7 @@ def windows(e, kind):
     goal = e.get('k') == 'goal'
     if kind in ('hl', 'vt'):
         return ((-6, 3), (-3, 1)) if goal else ((-6, 0), None)
-    return ((-8, 7), (-3, 3)) if goal else ((-8, 7), None)
+    return ((-8, 7), (-3, 3)) if goal else ((-6, 2), None)
 
 
 def scene_secs(e, kind):
@@ -475,7 +475,7 @@ def post_text(row):
 
 def ev_hash(row):
     keep = [{k: e.get(k) for k in ('t', 'k', 'm', 's', 'sc', 'c', 'ck', 'cr', 'clip')} for e in (row.get('events') or []) if e.get('k') in ('goal', 'chance') or e.get('m')]
-    s = json.dumps(['v6', row.get('home'), row.get('away'), row.get('h'), row.get('a'), keep], sort_keys=True)
+    s = json.dumps(['v7', row.get('home'), row.get('away'), row.get('h'), row.get('a'), keep], sort_keys=True)
     return hashlib.sha1(s.encode()).hexdigest()[:10]
 
 
@@ -583,11 +583,53 @@ def process(row):
         shutil.rmtree(TMP, ignore_errors=True)
 
 
-def cleanup_raw():
-    """Roh-Clips 3 Tage nach dem fertigen Film löschen (die Filme bleiben) – so reicht der Gratis-Speicher länger."""
-    lim = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=3)).strftime('%Y-%m-%dT%H:%M:%SZ')
+def storage_mb():
+    tot = 0
+    for pre in ('', 'films/'):
+        off = 0
+        while True:
+            L = req('POST', '/storage/v1/object/list/clips', body={'prefix': pre, 'limit': 1000, 'offset': off, 'sortBy': {'column': 'created_at', 'order': 'asc'}}) or []
+            tot += sum(((x.get('metadata') or {}).get('size') or 0) for x in L)
+            if len(L) < 1000:
+                break
+            off += 1000
+    return tot / 1048576
+
+
+def storage_guard(limit_mb=750):
+    """Sicherheitsventil: Wird der Gratis-Speicher knapp, werden die ältesten fertigen Filme (älter als 2 Tage) gelöscht,
+    damit beim nächsten Livestream sicher Platz für die Clips ist."""
     try:
-        rows = req('GET', '/rest/v1/games_played?select=key,events,films&ended_at=lt.' + urllib.parse.quote(lim) + '&films->>hl=not.is.null&films->>raw_gone=is.null&limit=10')
+        mb = storage_mb()
+    except Exception as e:
+        log('Speicher nicht lesbar:', e)
+        return
+    if mb < limit_mb:
+        return
+    log('Speicher %.0f MB – räume alte Filme auf' % mb)
+    lim = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=2)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    rows = req('GET', '/rest/v1/games_played?select=key,films&films->>hl=not.is.null&ended_at=lt.' + urllib.parse.quote(lim) + '&order=ended_at.asc&limit=5') or []
+    for r in rows:
+        f = r.get('films') or {}
+        names = [f[k] for k in ('sum', 'hl', 'vt', 'thumb') if isinstance(f.get(k), str)]
+        try:
+            req('DELETE', '/storage/v1/object/clips', body={'prefixes': names})
+            req('PATCH', '/rest/v1/games_played?key=eq.' + urllib.parse.quote(r['key']), body={'films': {'h': f.get('h'), 'expired': True, 'raw_gone': True, 'pushed': True}}, headers={'prefer': 'return=minimal'})
+            log('  Filme gelöscht:', r['key'])
+        except Exception as e:
+            log('  Löschen fehlgeschlagen:', e)
+        try:
+            if storage_mb() < limit_mb - 150:
+                break
+        except Exception:
+            break
+
+
+def cleanup_raw():
+    """Roh-Clips 2 Stunden nach dem fertigen Film löschen (die Filme bleiben) – so reicht der Gratis-Speicher."""
+    lim = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=2)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    try:
+        rows = req('GET', '/rest/v1/games_played?select=key,events,films&films->>at=lt.' + urllib.parse.quote(lim) + '&films->>hl=not.is.null&films->>raw_gone=is.null&limit=10')
     except Exception as e:
         log('Aufräumen: Abfrage fehlgeschlagen:', e)
         return
@@ -681,8 +723,12 @@ def main():
         return
     minutes = float(a[a.index('--loop') + 1]) if '--loop' in a else 0
     stop = time.time() + minutes * 60
-    cleanup_raw()
+    last_clean = 0
     while True:
+        if time.time() - last_clean > 300:
+            cleanup_raw()
+            storage_guard()
+            last_clean = time.time()
         try:
             for r in todo():
                 log('Spiel', r['key'], r.get('home'), '–', r.get('away'))
