@@ -600,10 +600,29 @@ def cleanup_raw():
 
 
 def todo():
-    since = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=14)).strftime('%Y-%m-%dT%H:%M:%SZ')
-    rows = req('GET', '/rest/v1/games_played?select=*&ended_at=not.is.null&ended_at=gt.' + urllib.parse.quote(since) + '&order=ended_at.desc&limit=20')
+    now = datetime.datetime.now(datetime.timezone.utc)
+    since = (now - datetime.timedelta(days=14)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    rows = req('GET', '/rest/v1/games_played?select=*&ended_at=not.is.null&ended_at=gt.' + urllib.parse.quote(since) + '&order=ended_at.desc&limit=20') or []
+    # Spiele ohne Ende-Marke (Kamera-Handy zu früh geschlossen): als beendet behandeln, wenn sie nicht mehr live sind
+    try:
+        open_rows = req('GET', '/rest/v1/games_played?select=*&ended_at=is.null&created_at=gt.' + urllib.parse.quote(since) + '&order=created_at.desc&limit=10') or []
+        cur = req('GET', '/rest/v1/live_state?select=state,updated_at&id=eq.current') or []
+        st = (cur[0].get('state') or {}) if cur else {}
+        upd = datetime.datetime.fromisoformat(str(cur[0]['updated_at']).replace('Z', '+00:00')) if cur else now
+        for r in open_rows:
+            live_now = st.get('key') == r['key'] and st.get('phase') in ('setup', 'adIn', 'live', 'adOut') and (now - upd).total_seconds() < 600
+            made = datetime.datetime.fromisoformat(str(r['created_at']).replace('Z', '+00:00'))
+            if not live_now and (now - made).total_seconds() > 600:
+                r['ended_at'] = (upd if st.get('key') == r['key'] else made + datetime.timedelta(seconds=int(r.get('duration') or 0))).isoformat()
+                try:
+                    req('PATCH', '/rest/v1/games_played?key=eq.' + urllib.parse.quote(r['key']), body={'ended_at': r['ended_at']}, headers={'prefer': 'return=minimal'})
+                except Exception:
+                    pass
+                rows.append(r)
+    except Exception as e:
+        log('Offene Spiele nicht geprüft:', e)
     out = []
-    for r in rows or []:
+    for r in rows:
         try:
             end = datetime.datetime.fromisoformat(str(r['ended_at']).replace('Z', '+00:00'))
         except Exception:
@@ -617,7 +636,14 @@ def todo():
 
 
 def busy():
-    """Wurde in den letzten 3 Stunden gestreamt? Dann bleibt der Server wach (startet sich selbst neu)."""
+    """Server wach halten: am Wochenende 7–21 Uhr (Spieltage) immer, sonst wenn in den letzten 3 Stunden gestreamt wurde."""
+    try:
+        import zoneinfo
+        now = datetime.datetime.now(zoneinfo.ZoneInfo('Europe/Zurich'))
+        if now.weekday() >= 5 and 7 <= now.hour < 21:
+            return True
+    except Exception:
+        pass
     since = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=3)).strftime('%Y-%m-%dT%H:%M:%SZ')
     try:
         a = req('GET', '/rest/v1/live_state?select=id&updated_at=gt.' + urllib.parse.quote(since) + '&limit=1')
