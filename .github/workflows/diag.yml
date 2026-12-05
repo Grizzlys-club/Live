@@ -1,0 +1,31 @@
+name: Diagnose Spiele
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Letzte Spiele anzeigen
+        env:
+          U: https://gahwuwqpoddatgzcrprh.supabase.co
+          K: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          python3 - <<'P'
+          import os,json,urllib.request
+          U=os.environ['U'];K=os.environ['K']
+          h={'apikey':K}
+          if not K.startswith('sb_'): h['authorization']='Bearer '+K
+          def g(p):
+              return json.loads(urllib.request.urlopen(urllib.request.Request(U+p,headers=h),timeout=30).read())
+          for r in g('/rest/v1/games_played?select=key,home,away,h,a,created_at,ended_at,duration,test,films,events&order=created_at.desc&limit=6'):
+              ev=r.get('events') or []
+              f=r.get('films') or {}
+              print('SPIEL',r['key'],r['home'],'-',r['away'],r['h'],':',r['a'],'| erstellt',r['created_at'],'| ende',r['ended_at'],'| dauer',r['duration'],'| test',r['test'])
+              print('   events',len(ev),'mit clip',sum(1 for e in ev if e.get('clip')),'| films',{k:(v if k in('h','err','n','pushed') else bool(v)) for k,v in f.items() if k!='post'})
+          for r in g('/rest/v1/live_state?select=id,updated_at,state'):
+              s=r.get('state') or {}
+              print('LIVE',r['id'],r['updated_at'],{k:s.get(k) for k in ('key','phase','gid','on','reset','owner')})
+          P
