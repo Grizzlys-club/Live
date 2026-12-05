@@ -107,6 +107,7 @@ export default {
         const team = String(b.team || '').slice(0, 60);
         subs = subs.filter(s => !team || !Array.isArray(s.teams) || !s.teams.length || s.teams.includes(team));
         const msg = JSON.stringify({ title: String(b.title || '🎬 Highlights sind da!').slice(0, 80), body: String(b.body || '').slice(0, 200), url: String(b.url || '').slice(0, 300), tag: String(b.tag || 'grizzlys-film').slice(0, 60) });
+        if (b.dry) return json({ sent: 0, total: subs.length, dry: true }, 200, h);
         let ok = 0;
         await Promise.all(subs.map(async s => { try { const st = await sendPush(s, msg, env); if (st >= 200 && st < 300) ok++; } catch (e) {} }));
         return json({ sent: ok, total: subs.length }, 200, h);

@@ -8,13 +8,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
       - name: Letzte Spiele anzeigen
         env:
           U: https://gahwuwqpoddatgzcrprh.supabase.co
           K: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: |
           python3 - <<'P'
-          import os,json,urllib.request
+          import os,json,urllib.request,urllib.error
           U=os.environ['U'];K=os.environ['K']
           h={'apikey':K}
           if not K.startswith('sb_'): h['authorization']='Bearer '+K
@@ -25,6 +26,21 @@ jobs:
               f=r.get('films') or {}
               print('SPIEL',r['key'],r['home'],'-',r['away'],r['h'],':',r['a'],'| erstellt',r['created_at'],'| ende',r['ended_at'],'| dauer',r['duration'],'| test',r['test'])
               print('   events',len(ev),'mit clip',sum(1 for e in ev if e.get('clip')),'| films',{k:(v if k in('h','err','n','pushed') else bool(v)) for k,v in f.items() if k!='post'})
+          try:
+              req=urllib.request.Request(U+'/storage/v1/object/list/clips',data=json.dumps({'prefix':'','limit':1000}).encode(),headers={**h,'content-type':'application/json'},method='POST')
+              root=json.loads(urllib.request.urlopen(req,timeout=30).read())
+              req2=urllib.request.Request(U+'/storage/v1/object/list/clips',data=json.dumps({'prefix':'films/','limit':1000}).encode(),headers={**h,'content-type':'application/json'},method='POST')
+              fl=json.loads(urllib.request.urlopen(req2,timeout=30).read())
+              sz=lambda L:sum(((x.get('metadata') or {}).get('size') or 0) for x in L)
+              print('SPEICHER roh',len([x for x in root if x.get('id')]),'Dateien',round(sz(root)/1048576),'MB | filme',len(fl),'Dateien',round(sz(fl)/1048576),'MB | total',round((sz(root)+sz(fl))/1048576),'MB von 1024')
+          except Exception as e: print('SPEICHER fehler',e)
+          try:
+              W=json.load(open('config.json')).get('worker','')
+              for auth in ('Bearer falsch','Bearer '+K):
+                  rq=urllib.request.Request(W.rstrip('/')+'/push/film',data=json.dumps({'dry':True,'admins':True}).encode(),method='POST',headers={'authorization':auth,'content-type':'application/json','user-agent':'Mozilla/5.0 (GrizzlysLive Film-Server)','origin':'https://grizzlys-club.github.io'})
+                  try: print('PUSHTEST', 'falsch' if 'falsch' in auth else 'richtig', urllib.request.urlopen(rq,timeout=20).read()[:200])
+                  except urllib.error.HTTPError as e: print('PUSHTEST', 'falsch' if 'falsch' in auth else 'richtig', e.code, e.read()[:200])
+          except Exception as e: print('PUSHTEST fehler',e)
           for r in g('/rest/v1/live_state?select=id,updated_at,state'):
               s=r.get('state') or {}
               print('LIVE',r['id'],r['updated_at'],{k:s.get(k) for k in ('key','phase','gid','on','reset','owner')})

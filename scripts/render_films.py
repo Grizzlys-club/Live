@@ -12,7 +12,7 @@ Aufruf:
   python3 scripts/render_films.py --loop 18        # 18 Minuten lang neue Spiele abarbeiten (GitHub)
   python3 scripts/render_films.py --local row.json clips/ out/   # Test ohne Datenbank
 """
-import hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.parse, urllib.request, datetime
+import urllib.error, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.parse, urllib.request, datetime
 
 URL = os.environ.get('SUPABASE_URL', '').rstrip('/')
 KEY = os.environ.get('SUPABASE_SERVICE_KEY', '')
@@ -513,11 +513,14 @@ def push_ready(row):
     body = {'title': '🎬 Highlights sind da!', 'body': '%s %d:%d %s – jetzt ansehen und in Fotos sichern.' % (home, row.get('h', 0), row.get('a', 0), away),
             'url': 'https://grizzlys-club.github.io/Live/#replays', 'tag': 'grizzlys-film-' + row['key'][:30], 'team': '' if row.get('test') else (row.get('team') or ''),
             'admins': bool(row.get('test'))}
-    r = urllib.request.Request(w.rstrip('/') + '/push/film', data=json.dumps(body).encode(), method='POST', headers={'authorization': 'Bearer ' + KEY, 'content-type': 'application/json'})
+    r = urllib.request.Request(w.rstrip('/') + '/push/film', data=json.dumps(body).encode(), method='POST', headers={'authorization': 'Bearer ' + KEY, 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (GrizzlysLive Film-Server)', 'origin': 'https://grizzlys-club.github.io'})
     try:
         with urllib.request.urlopen(r, timeout=30) as res:
             log('  Push:', res.read()[:120].decode('utf-8', 'ignore'))
             return True
+    except urllib.error.HTTPError as e:
+        log('  Push nicht gesendet:', e, e.read()[:200])
+        return False
     except Exception as e:
         log('  Push nicht gesendet:', e)
         return False
